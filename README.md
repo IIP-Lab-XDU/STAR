@@ -17,6 +17,7 @@ STAR is a plug-and-play, test-time refinement framework that enhances existing a
 ```bash
 git clone https://github.com/IIP-Lab-XDU/STAR.git
 cd STAR
+```
 
 ### 2. Environment Setup
 We provide an environment.yaml file for easy reproduction. We recommend using Conda:
