@@ -21,16 +21,17 @@ cd STAR
 
 ### 2. Environment Setup
 We provide an environment.yaml file for easy reproduction. We recommend using Conda:
-```conda env create -f environment.yaml
+```
+conda env create -f environment.yaml
 conda activate STAR
-
+```
 🏋️ Training
 You can start training the STAR model by running the provided shell script. Configuration details can be modified in the configs/ directory.
-
-Bash
+```
 bash train.sh
+```
 🧪 Testing
 To evaluate the model with test-time adaptive refinement:
-
-Bash
+```
 bash test.sh
+```
