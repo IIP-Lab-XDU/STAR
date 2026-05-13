@@ -1,4 +1,4 @@
-# STAR: Style-conditioned Test-time Adaptive Refinement
+# STAR: Incremental Predictive Quantization for Style-conditioned Test-time Adaptive Reffnement
 
 [![Pytorch](https://img.shields.io/badge/PyTorch-%23EE4C2C.svg?e=1&logo=PyTorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
