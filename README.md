@@ -1,4 +1,3 @@
-````markdown
 # STAR: Incremental Predictive Quantization for Style-conditioned Test-time Adaptive Refinement
 
 [![Pytorch](https://img.shields.io/badge/PyTorch-%23EE4C2C.svg?e=1&logo=PyTorch&logoColor=white)](https://pytorch.org/)
