@@ -1,4 +1,5 @@
-# STAR: Incremental Predictive Quantization for Style-conditioned Test-time Adaptive Reffnement
+````markdown
+# STAR: Incremental Predictive Quantization for Style-conditioned Test-time Adaptive Refinement
 
 [![Pytorch](https://img.shields.io/badge/PyTorch-%23EE4C2C.svg?e=1&logo=PyTorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -17,24 +18,54 @@ STAR is a plug-and-play, test-time refinement framework that enhances existing a
 ```bash
 git clone https://github.com/IIP-Lab-XDU/STAR.git
 cd STAR
-```
+````
 
 ### 2. Environment Setup
-We provide an environment.yaml file for easy reproduction. We recommend using Conda:
-```
+
+We provide an `environment.yaml` file for easy reproduction. We recommend using Conda:
+
+```bash
 conda env create -f environment.yaml
 conda activate STAR
 ```
 
-## 🏋️Training
-You can start training the STAR model by running the provided shell script. Configuration details can be modified in the configs/ directory.
-```
+## 📂 Datasets
+
+### Face Style Transfer Datasets
+
+Our face stylization experiments are conducted on the following publicly available datasets:
+
+* **MetFaces**
+  [https://github.com/NVlabs/metfaces-dataset](https://github.com/NVlabs/metfaces-dataset)
+
+* **APDrawing**
+  [https://github.com/yiranran/APDrawingGAN2](https://github.com/yiranran/APDrawingGAN2)
+
+* **FS2K**
+  [https://github.com/DengPingFan/FS2K](https://github.com/DengPingFan/FS2K)
+
+### Scene Style Transfer Datasets
+
+For scene stylization, the artistic style images are collected from **WikiArt**:
+
+* **WikiArt**
+  [https://www.wikiart.org/](https://www.wikiart.org/)
+
+## 🏋️ Training
+
+You can start training the STAR model by running the provided shell script. Configuration details can be modified in the `configs/` directory.
+
+```bash
 bash train.sh
 ```
-## 🧪Testing & Evaluation
+
+## 🧪 Testing & Evaluation
+
 To test the model with test-time adaptive refinement:
-```
+
+```bash
 bash test.sh
 ```
 
-
+```
+```
