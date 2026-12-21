@@ -1,4 +1,4 @@
-name: quantart
+name: STAR
 channels:
   - pytorch
   - defaults
