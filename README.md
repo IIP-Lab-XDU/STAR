@@ -67,14 +67,3 @@ To test the model with test-time adaptive refinement:
 python style_export.py logs/run/checkpoints/last.ckpt sketch sketch.pt
 bash test.sh sketch.pt sketch
 ```
-
-```
-```
-
-The export reads a trusted full checkpoint once and copies only the final
-1024 codebook rows plus inference layers including LoRA. The default base
-size is 1024. For a different initial size use --base-size. The style name
-labels the export, it does not select rows. Use the corresponding stage
-checkpoint for each style. Adapter-only files are insufficient. Set the
-input list in configs/STAR.yaml. Match the LoRA rank and alpha in test.sh
-to training. Inference never loads the original cumulative checkpoint.
