@@ -244,8 +244,8 @@ class VQModel_Ref(pl.LightningModule):
 
 class VQModel_transformer(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 需要添加一些约束损失，约束风格和结构 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -479,9 +479,9 @@ class VQModel_transformer(pl.LightningModule):
 ### [15246MiB]
 class VQModel_trans_new(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -515,7 +515,6 @@ class VQModel_trans_new(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -718,9 +717,9 @@ class VQModel_trans_new(pl.LightningModule):
 
 class VQModel_trans_nnew(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer/VQModel_trans_new """
-    """ 仅精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -757,7 +756,6 @@ class VQModel_trans_nnew(pl.LightningModule):
         self.post_quant_conv = torch.nn.Conv2d(embed_dim, ddconfig["z_channels"], 1) # Ds conv
         
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -947,8 +945,8 @@ class VQModel_trans_nnew(pl.LightningModule):
 ### [18202MiB]
 class VQModel_trans_new_cliploss(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     """ + clip loss """
     def __init__(self,
                  ddconfig,
@@ -983,7 +981,6 @@ class VQModel_trans_new_cliploss(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -1192,8 +1189,8 @@ class VQModel_trans_new_cliploss(pl.LightningModule):
 
 class VQModel_trans_new_styleloss(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     """ + style loss """
     def __init__(self,
                  ddconfig,
@@ -1228,7 +1225,6 @@ class VQModel_trans_new_styleloss(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -1438,8 +1434,8 @@ class VQModel_trans_new_styleloss(pl.LightningModule):
 
 class VQModel_trans_new_cliploss_styleloss(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     """ + clip loss + style loss """
     def __init__(self,
                  ddconfig,
@@ -1474,7 +1470,6 @@ class VQModel_trans_new_cliploss_styleloss(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -1751,7 +1746,7 @@ def init_net(net, init_type='normal', init_gain=0.02, debug=False, initialize_we
 class Normalize(nn.Module):
     def __init__(self, power=2):
         super(Normalize, self).__init__()
-        self.power = power # 标准化指数，默认为 L2 范数
+        self.power = power
 
     def forward(self, x):
         norm = x.pow(self.power).sum(1, keepdim=True).pow(1. / self.power)
@@ -1759,7 +1754,7 @@ class Normalize(nn.Module):
         return out
 
 class Mapping(nn.Module):
-    """ 将输入数据映射到一个新的特征空间 """
+    pass
     def __init__(self, input_channel, dim=64, init_type='normal', init_gain=0.02):
         # hard-coded code.
         super().__init__()
@@ -1795,7 +1790,7 @@ def define_F(input_nc, init_type='xavier', init_gain=0.02):
 
 class VQModel_trans_kl(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ transformer 3层 """
+    pass
     """ VQModel_trans_new """
     """ + KL """
     def __init__(self,
@@ -1839,7 +1834,6 @@ class VQModel_trans_kl(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         self.iq = define_F(embed_dim, init_type='xavier', init_gain=0.02)
@@ -1933,7 +1927,7 @@ class VQModel_trans_kl(pl.LightningModule):
     
     def encode_text(self, caption):
         x, _ = self.textfeat(caption, self.device)
-        text_embeds = x[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = x[:, 0, :]
         return text_embeds
 
     # def encode_to_z(self, x):
@@ -1994,13 +1988,10 @@ class VQModel_trans_kl(pl.LightningModule):
         i_v = self.iv(quant_s)
         t_q = self.tq(wp.unsqueeze(-1).unsqueeze(-1)) # [batch, 768]->[batch, 768, 1, 1]->[batch, 64]
         t_v = self.tv(ws.unsqueeze(-1).unsqueeze(-1))
-        ### 归一化
         i_q = i_q / i_q.norm(dim=-1, keepdim=True)
         i_v = i_v / i_v.norm(dim=-1, keepdim=True)
         t_q = t_q / t_q.norm(dim=-1, keepdim=True)
         t_v = t_v / t_v.norm(dim=-1, keepdim=True)
-        ### 计算相似度 内积（内积/矩阵乘法）
-        # sim_i[i, j] 表示 img中 第i个photo样本与第i个style图像样本之间的相似度
         sim_i = i_q @ i_v.t()
         sim_t = t_q @ t_v.t()
         ### KLDivergence Loss
@@ -2127,9 +2118,9 @@ class VQModel_trans_kl(pl.LightningModule):
 ### base: transformer [15246MiB]
 class VQModel_trans(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2163,7 +2154,6 @@ class VQModel_trans(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -2363,12 +2353,11 @@ class VQModel_trans(pl.LightningModule):
         log["vis"] = torch.cat((x1, x2, y))
         return log
 
-### 更改数据载入方式 [15246MiB]
 class VQModel_trans_data(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2402,7 +2391,6 @@ class VQModel_trans_data(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -2602,12 +2590,11 @@ class VQModel_trans_data(pl.LightningModule):
         log["vis"] = torch.cat((x1, x2, y))
         return log
 
-### 模型载入text，加载bert，定义encode_text [15696MiB]
 class VQModel_trans_textinput(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2647,7 +2634,6 @@ class VQModel_trans_textinput(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -2731,7 +2717,7 @@ class VQModel_trans_textinput(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -2858,12 +2844,11 @@ class VQModel_trans_textinput(pl.LightningModule):
         log["vis"] = torch.cat((x1, x2, y))
         return log
 
-### transfer 编码 img+text [15696MiB]
 class VQModel_trans_texttransfer(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2903,7 +2888,6 @@ class VQModel_trans_texttransfer(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -2987,7 +2971,7 @@ class VQModel_trans_texttransfer(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -3136,8 +3120,8 @@ class VQModel_trans_texttransfer(pl.LightningModule):
 ### attr noKL [15483MiB]
 class VQModel_trans_attr_nokl(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3177,7 +3161,6 @@ class VQModel_trans_attr_nokl(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         self.iq = define_F(embed_dim, init_type='xavier', init_gain=0.02)
@@ -3265,7 +3248,7 @@ class VQModel_trans_attr_nokl(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -3327,13 +3310,10 @@ class VQModel_trans_attr_nokl(pl.LightningModule):
         i_v = self.iv(quant_s)
         t_q = self.tq(wp.unsqueeze(-1).unsqueeze(-1)) # [batch, 768]->[batch, 768, 1, 1]->[batch, 64]
         t_v = self.tv(ws.unsqueeze(-1).unsqueeze(-1))
-        ### 归一化
         i_q = i_q / i_q.norm(dim=-1, keepdim=True)
         i_v = i_v / i_v.norm(dim=-1, keepdim=True)
         t_q = t_q / t_q.norm(dim=-1, keepdim=True)
         t_v = t_v / t_v.norm(dim=-1, keepdim=True)
-        ### 计算相似度 内积（内积/矩阵乘法）
-        # sim_i[i, j] 表示 img中 第i个photo样本与第i个style图像样本之间的相似度
         sim_i = i_q @ i_v.t()
         sim_t = t_q @ t_v.t()
         ### KLDivergence Loss
@@ -3444,8 +3424,8 @@ class VQModel_trans_attr_nokl(pl.LightningModule):
 ### attr KL [15452MiB]
 class VQModel_trans_attr_kl(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3485,7 +3465,6 @@ class VQModel_trans_attr_kl(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         self.iq = define_F(embed_dim, init_type='xavier', init_gain=0.02)
@@ -3573,7 +3552,7 @@ class VQModel_trans_attr_kl(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -3635,13 +3614,10 @@ class VQModel_trans_attr_kl(pl.LightningModule):
         i_v = self.iv(quant_s)
         t_q = self.tq(wp.unsqueeze(-1).unsqueeze(-1)) # [batch, 768]->[batch, 768, 1, 1]->[batch, 64]
         t_v = self.tv(ws.unsqueeze(-1).unsqueeze(-1))
-        ### 归一化
         i_q = i_q / i_q.norm(dim=-1, keepdim=True)
         i_v = i_v / i_v.norm(dim=-1, keepdim=True)
         t_q = t_q / t_q.norm(dim=-1, keepdim=True)
         t_v = t_v / t_v.norm(dim=-1, keepdim=True)
-        ### 计算相似度 内积（内积/矩阵乘法）
-        # sim_i[i, j] 表示 img中 第i个photo样本与第i个style图像样本之间的相似度
         sim_i = i_q @ i_v.t()
         sim_t = t_q @ t_v.t()
         ### KLDivergence Loss
@@ -3755,12 +3731,11 @@ class VQModel_trans_attr_kl(pl.LightningModule):
         return log
 
 
-### transfer 编码 img+text [MiB]
 class VQModel_trans_texttransfer11(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3800,7 +3775,6 @@ class VQModel_trans_texttransfer11(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -3884,7 +3858,7 @@ class VQModel_trans_texttransfer11(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -4032,14 +4006,11 @@ class VQModel_trans_texttransfer11(pl.LightningModule):
 
 ##################################################################################
 
-### !!!!!!!目前第二佳  ###
 ### trans + attr [15446MiB]
-### 直接求相似度 + KL
-### 感觉生成效果有好一点，属性上的提升不大
 class VQModel_trans_attr(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 直接求相似度+KL """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4079,7 +4050,6 @@ class VQModel_trans_attr(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         # self.imgattn = ImgAttnBlock(embed_dim)
@@ -4165,7 +4135,7 @@ class VQModel_trans_attr(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -4213,30 +4183,22 @@ class VQModel_trans_attr(pl.LightningModule):
     
     def ImgSimBlock(self, transfer_y, quant_s):
         b,_,_,_ = transfer_y.shape
-        # 将特征平展为 [b, c*h*w]
         ip_flat = transfer_y.view(b, -1)
         is_flat = quant_s.view(b, -1)
 
-        # 标准化特征
         ip_norm = torch.nn.functional.normalize(ip_flat, dim=1)
         is_norm = torch.nn.functional.normalize(is_flat, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(ip_norm, is_norm.transpose(0, 1))
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
     def TextSimBlock(self, wp, ws):
-        # 对特征进行规范化
-        # 使用 L2 规范化，torch.nn.functional.normalize 默认使用 dim=-1，适合一维特征
         tp_norm = torch.nn.functional.normalize(wp, p=2, dim=1)
         ts_norm = torch.nn.functional.normalize(ws, p=2, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(tp_norm, ts_norm.transpose(0, 1))
 
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
@@ -4250,16 +4212,7 @@ class VQModel_trans_attr(pl.LightningModule):
 
         kl_loss = (kl_i2t + kl_t2i) / 2
 
-        # # 使用 matplotlib 的 imshow 函数来显示矩阵
-        # plt.imshow(logits_img.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/img.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像\
 
-        # plt.imshow(logits_text.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/text.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像
 
         # print("done")
 
@@ -4380,12 +4333,11 @@ class VQModel_trans_attr(pl.LightningModule):
 ### TODO stage2 + attr cls loss
 
 ### trans + attr [MiB]
-### 直接求相似度 + KL + attr cls loss
 ### 
 class VQModel_trans_attr_attrcls(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 直接求相似度+KL """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4425,7 +4377,6 @@ class VQModel_trans_attr_attrcls(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         # self.imgattn = ImgAttnBlock(embed_dim)
@@ -4511,7 +4462,7 @@ class VQModel_trans_attr_attrcls(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -4559,30 +4510,22 @@ class VQModel_trans_attr_attrcls(pl.LightningModule):
     
     def ImgSimBlock(self, transfer_y, quant_s):
         b,_,_,_ = transfer_y.shape
-        # 将特征平展为 [b, c*h*w]
         ip_flat = transfer_y.view(b, -1)
         is_flat = quant_s.view(b, -1)
 
-        # 标准化特征
         ip_norm = torch.nn.functional.normalize(ip_flat, dim=1)
         is_norm = torch.nn.functional.normalize(is_flat, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(ip_norm, is_norm.transpose(0, 1))
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
     def TextSimBlock(self, wp, ws):
-        # 对特征进行规范化
-        # 使用 L2 规范化，torch.nn.functional.normalize 默认使用 dim=-1，适合一维特征
         tp_norm = torch.nn.functional.normalize(wp, p=2, dim=1)
         ts_norm = torch.nn.functional.normalize(ws, p=2, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(tp_norm, ts_norm.transpose(0, 1))
 
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
@@ -4596,16 +4539,7 @@ class VQModel_trans_attr_attrcls(pl.LightningModule):
 
         kl_loss = (kl_i2t + kl_t2i) / 2
 
-        # # 使用 matplotlib 的 imshow 函数来显示矩阵
-        # plt.imshow(logits_img.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/img.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像\
 
-        # plt.imshow(logits_text.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/text.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像
 
         # print("done")
 
@@ -4735,13 +4669,11 @@ class VQModel_trans_attr_attrcls(pl.LightningModule):
 
 
 ##################################################################################
-### transfer 编码 img+text + attr [18398MiB]
-### 直接求相似度 + KL
 ### +cliploss
 class VQModel_trans_attr_clip(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 直接求相似度+KL """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4781,7 +4713,6 @@ class VQModel_trans_attr_clip(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         # self.imgattn = ImgAttnBlock(embed_dim)
@@ -4867,7 +4798,7 @@ class VQModel_trans_attr_clip(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -4915,30 +4846,22 @@ class VQModel_trans_attr_clip(pl.LightningModule):
     
     def ImgSimBlock(self, transfer_y, quant_s):
         b,_,_,_ = transfer_y.shape
-        # 将特征平展为 [b, c*h*w]
         ip_flat = transfer_y.view(b, -1)
         is_flat = quant_s.view(b, -1)
 
-        # 标准化特征
         ip_norm = torch.nn.functional.normalize(ip_flat, dim=1)
         is_norm = torch.nn.functional.normalize(is_flat, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(ip_norm, is_norm.transpose(0, 1))
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
     def TextSimBlock(self, wp, ws):
-        # 对特征进行规范化
-        # 使用 L2 规范化，torch.nn.functional.normalize 默认使用 dim=-1，适合一维特征
         tp_norm = torch.nn.functional.normalize(wp, p=2, dim=1)
         ts_norm = torch.nn.functional.normalize(ws, p=2, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(tp_norm, ts_norm.transpose(0, 1))
 
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
@@ -4952,16 +4875,7 @@ class VQModel_trans_attr_clip(pl.LightningModule):
 
         kl_loss = (kl_i2t + kl_t2i) / 2
 
-        # # 使用 matplotlib 的 imshow 函数来显示矩阵
-        # plt.imshow(logits_img.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/img.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像\
 
-        # plt.imshow(logits_text.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/text.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像
 
         # print("done")
 
@@ -5085,11 +4999,10 @@ class VQModel_trans_attr_clip(pl.LightningModule):
 
 
 ### base: transformer [15246MiB]
-### 检查trans代码 + 初始化
 class VQModel_trans_init(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -5123,7 +5036,6 @@ class VQModel_trans_init(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         self.adapter.apply(self.adapter._init_weights)
@@ -5324,12 +5236,11 @@ class VQModel_trans_init(pl.LightningModule):
         log["vis"] = torch.cat((x1, x2, y))
         return log
 
-### transfer 编码 img+text + codebook作为 style_ref [MiB]
 class VQModel_trans_coderef(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -5372,7 +5283,6 @@ class VQModel_trans_coderef(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -5456,7 +5366,7 @@ class VQModel_trans_coderef(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -5517,12 +5427,11 @@ class VQModel_trans_coderef(pl.LightningModule):
     
     def get_codebook_ref(self, x):
         b, c, h, w = x.shape
-        random_indices = torch.randint(self.n_embed, (b, h*w)).to(self.device) # 产生随机索引
-        codebook_ref = self.quantize_s.embedding(random_indices).permute(0,2,1).view(x.shape) # 使用随机索引从嵌入层中获取对应的嵌入向量
+        random_indices = torch.randint(self.n_embed, (b, h*w)).to(self.device)
+        codebook_ref = self.quantize_s.embedding(random_indices).permute(0,2,1).view(x.shape)
         return codebook_ref
 
     # def get_codebook_ref(self, x, indices): # indices[8, 256]
-    #     codebook_ref = self.quantize_s.embedding(indices).permute(0,2,1).view(x.shape) # b,hw,c -> b,c,hw -> b,c,h,w # 使用随机索引从嵌入层中获取对应的嵌入向量
     #     return codebook_ref
 
 
@@ -5613,10 +5522,8 @@ class VQModel_trans_coderef(pl.LightningModule):
         codebook_ref = self.get_codebook_ref(transfer_y)
         ref = self.decode(codebook_ref) # EDITED
 
-        ################### indices 平均
         # quant_s, _, info = self.encode_s(x2, quantize=True)
         # quant_s = quant_s.detach()
-        # # 在批次维度上进行平均
         # batch_quant_s = quant_s.mean(dim=0, keepdim=True) # [1, c, h, w]
         # style = self.decode(batch_quant_s.expand(quant_s.shape[0], -1, -1, -1)) # EDITED
         # indices = info[2].view(quant_s.shape[0], -1) # [8, 256]
@@ -5629,14 +5536,10 @@ class VQModel_trans_coderef(pl.LightningModule):
         return log
 
 
-### transfer 编码 img+text + attr [18278MiB]—— gray discriminator [18276MiB]/无perceptual loss[17836MiB]
-### 直接求相似度 + KL
-### 感觉生成效果有好一点，属性上的提升不大，速度加快
-### img级别loss(discriminator/ perceptual loss)
 class VQModel_trans_attr_imgloss(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 直接求相似度+KL """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -5676,7 +5579,6 @@ class VQModel_trans_attr_imgloss(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         # self.imgattn = ImgAttnBlock(embed_dim)
@@ -5762,7 +5664,7 @@ class VQModel_trans_attr_imgloss(pl.LightningModule):
         tokens = self.tokenizer(caption, padding=True, truncation=True, return_tensors="pt").to(self.device)
         text_features = self.bert_model(**tokens)
         # return text_features.last_hidden_state, tokens.data['attention_mask']
-        text_embeds = text_features.last_hidden_state[:, 0, :] # 取出x的第0维度，作为文本的嵌入
+        text_embeds = text_features.last_hidden_state[:, 0, :]
         return text_embeds
 
     def decode(self, quant):
@@ -5810,30 +5712,22 @@ class VQModel_trans_attr_imgloss(pl.LightningModule):
     
     def ImgSimBlock(self, transfer_y, quant_s):
         b,_,_,_ = transfer_y.shape
-        # 将特征平展为 [b, c*h*w]
         ip_flat = transfer_y.view(b, -1)
         is_flat = quant_s.view(b, -1)
 
-        # 标准化特征
         ip_norm = torch.nn.functional.normalize(ip_flat, dim=1)
         is_norm = torch.nn.functional.normalize(is_flat, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(ip_norm, is_norm.transpose(0, 1))
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
     def TextSimBlock(self, wp, ws):
-        # 对特征进行规范化
-        # 使用 L2 规范化，torch.nn.functional.normalize 默认使用 dim=-1，适合一维特征
         tp_norm = torch.nn.functional.normalize(wp, p=2, dim=1)
         ts_norm = torch.nn.functional.normalize(ws, p=2, dim=1)
 
-        # 计算相关性矩阵
         similarity_matrix = torch.matmul(tp_norm, ts_norm.transpose(0, 1))
 
-        # 应用 softmax 函数，将相关性矩阵的每一行转换为概率分布
         w = torch.nn.functional.softmax(similarity_matrix, dim=1)
         return w
     
@@ -5847,16 +5741,7 @@ class VQModel_trans_attr_imgloss(pl.LightningModule):
 
         kl_loss = (kl_i2t + kl_t2i) / 2
 
-        # # 使用 matplotlib 的 imshow 函数来显示矩阵
-        # plt.imshow(logits_img.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/img.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像\
 
-        # plt.imshow(logits_text.detach().cpu().numpy() , cmap='viridis')  # 'viridis' 是一种颜色映射
-        # plt.colorbar()  # 显示颜色条
-        # plt.savefig("/data/jyf/C2C/QuantArt/text.png") # 保存图像到文件
-        # plt.close()  # 关闭当前图像，以便于后续创建新的图像
 
         # print("done")
 

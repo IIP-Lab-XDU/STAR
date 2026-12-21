@@ -2346,7 +2346,7 @@ class StyleTransferModule(nn.Module):
         return x
     
 
-""" 1.0 类SGA(resblock + self attention) """        
+pass
 class StyleTransferBlock1(nn.Module):
     def __init__(self, channels, residual=True, use_conv=True, use_selfatt=True):
         super().__init__()
@@ -2391,11 +2391,11 @@ class StyleTransferModule1(nn.Module):
 
 
 
-""" 2.0 SGA(attention中的conv替换为DCNv4) """
+pass
 from DCNv4_op.DCNv4.modules.dcnv4 import DCNv4
 
 class AttnBlock_DCNv4(nn.Module):
-    """ 计算qkv的conv替换为DCNv4 """
+    pass
     def __init__(self, in_channels, residual=True, attn_resolution=16):
         super().__init__()
         self.in_channels = in_channels
@@ -2451,7 +2451,7 @@ class AttnBlock_DCNv4(nn.Module):
         xb,xc,xh,xw = x.shape # [8, 256, 16, 16]
         x_in = x
         h_ = x
-        h_ = self.norm(h_) # 对输入进行归一化 b,c,h,w
+        h_ = self.norm(h_)
 
         q = self.q(h_) # 8, 256, 256
         
@@ -2491,7 +2491,6 @@ class StyleTransferBlock2(nn.Module):
         self.use_conv = use_conv
         self.use_selfatt = use_selfatt
         ####################################################
-        ### TODO: AttnBlock中的qkv计算替换为DCNv4         ###
         ####################################################
         if use_conv:
             self.res_block = ResnetBlock(in_channels=channels,
@@ -2529,10 +2528,9 @@ class StyleTransferModule2(nn.Module):
         return x
     
 
-""" 3.0 SGA(attention之间的q添加 DCN) """
+pass
 
 class AttnBlock_qDCNv4(nn.Module):
-    ### cross AttnBlock中q计算替换为DCNv4 ###
     def __init__(self, in_channels, residual=True, attn_resolution=16):
         super().__init__()
         self.in_channels = in_channels
@@ -2653,7 +2651,7 @@ class StyleTransferModule3(nn.Module):
         return x
     
 
-""" 4.0 SGA(qkv中的conv换成3×3) """
+pass
 
 class AttnBlock3x3(nn.Module):
     def __init__(self, in_channels, residual=True, attn_resolution=16):

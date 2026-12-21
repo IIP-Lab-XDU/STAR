@@ -8,9 +8,8 @@ import math
 import os
 from taming.modules.diffusionmodules.model import Encoder, Decoder, Encoder_downsample8, Decoder_downsample8, Encoder_Coarse_Fine, Encoder_Multi_Scale, Decoder_Multi_Scale, Decoder_cross_attention, Encoder_16_64, Decoder_16_64, Encoder_16_128, Decoder_16_128, Encoder_16_256, Decoder_16_256
 ## TODO
-# from taming.modules.vqvae.vqbridge import VectorQuantizer2Pe as VectorQuantizer  # 这是VQBridge实现的VQ 2025/9/17
 from taming.modules.vqvae.quantize import VectorQuantizer2 
-from taming.modules.vqvae.quantize import VectorQuantizer2Pe as VectorQuantizer  # 这是原来的VQ
+from taming.modules.vqvae.quantize import VectorQuantizer2Pe as VectorQuantizer
 from taming.modules.vqvae.quantize import VectorQuantizerDownSample8, VectorQuantizer2PeDispersiveLoss, VectorQuantizer2PeDispersiveLossTwo
 from taming.modules.vqvae.quantize import VectorQuantizerCascade
 import time
@@ -43,7 +42,7 @@ class CL_VQRefiner(pl.LightningModule):
                  use_lora=False,
                  lora_rank=4,
                  lora_alpha=1,
-                 style_id=0,  # 用于标识不同风格
+                 style_id=0,
                  ):
         super().__init__()
         self.image_key = image_key
@@ -69,7 +68,6 @@ class CL_VQRefiner(pl.LightningModule):
             self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1))
         if monitor is not None:
             self.monitor = monitor
-        # LoRA配置
         self.use_lora = use_lora
         self.style_id = style_id
 
@@ -93,7 +91,6 @@ class CL_VQRefiner(pl.LightningModule):
             ignore_keys = []
         sd = torch.load(path, map_location="cpu")["state_dict"]
 
-        # ==== 先做 ignore_keys ====
         keys = list(sd.keys())
         for k in keys:
             for ik in ignore_keys:
@@ -101,14 +98,12 @@ class CL_VQRefiner(pl.LightningModule):
                     print(f"Deleting key {k} from state_dict.")
                     del sd[k]
 
-        # ==== 专门处理 quantart.embedding.weight ====
         key = "quantize.embedding.weight"
         if key in sd:
             ckpt_w = sd[key]
             model_w = self.state_dict()[key]
             if ckpt_w.shape != model_w.shape:
                 print(f"[{key}] shape mismatch: ckpt {ckpt_w.shape} -> model {model_w.shape}")
-                # 只保留前 512 个 codebook 向量
                 sd[key] = ckpt_w[:model_w.shape[0]]
                 print(f"Truncated {key} to {sd[key].shape}")
 
@@ -149,21 +144,15 @@ class CL_VQRefiner(pl.LightningModule):
 
     def training_step(self, batch, batch_idx, optimizer_idx):
         # import sys
-        # # 打开文件，用于写入
         # with open('output_vqgan.txt', 'w') as f:
-        #     # 将标准输出（stdout）重定向到文件对象
         #     sys.stdout = f
-        #     # 所有 print 的输出将写入到文件中
         #     print(self)
         #     print("--------------------------------------------------------------------------------------------------------------")
         #     for name, param in self.named_parameters():
-        #         print(f"参数层：{name}, requires_grad={param.requires_grad}")
-        # # 重定向回标准输出
         # sys.stdout = sys.__stdout__
         # exit()
         # self.decoder.conv_out.weight.requires_grad = True
 
-        # 加depth：
         # style_img, depth_img = self.get_input(batch, self.image_key)
         # # print(x.shape)
         # # exit()
@@ -189,7 +178,6 @@ class CL_VQRefiner(pl.LightningModule):
         #     self.log_dict(log_dict_disc, prog_bar=False, logger=True, on_step=True, on_epoch=True)
         #     return discloss
 
-        # 不加depth，jyf原始代码：
         x= self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
         # print(f'!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!{optimizer_idx}')
@@ -211,9 +199,7 @@ class CL_VQRefiner(pl.LightningModule):
             return discloss
 
     
-    # 当经过多个batch, 默认49个step的训练后，会进行验证，运行validation_step函数
     def validation_step(self, batch, batch_idx):
-        # 不加depth，jyf原始模型：
         x = self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
         aeloss, log_dict_ae = self.loss(qloss, x, xrec, 0, self.global_step,
@@ -237,22 +223,18 @@ class CL_VQRefiner(pl.LightningModule):
 
     def configure_optimizers(self):
         lr = self.learning_rate
-        # 将参数分为LoRA参数和非LoRA参数
         lora_params = []
         other_params = []
 
-        # 收集编码器参数
         for name, param in self.encoder.named_parameters():
             if 'lora' in name:
                 lora_params.append(param)
             else:
                 other_params.append(param)
 
-        # 添加量化器参数
         other_params.extend(list(self.quant_conv.parameters()))
 
         if not self.freeze_decoder:
-            # 收集解码器参数
             for name, param in self.decoder.named_parameters():
                 if 'lora' in name:
                     lora_params.append(param)
@@ -269,10 +251,9 @@ class CL_VQRefiner(pl.LightningModule):
         # if self.use_channel and self.use_spatial:
         #     other_params.extend(list(self.CSAttn.parameters()))
         
-        # 为LoRA参数使用更高的学习率
         param_groups = [
             {'params': other_params, 'lr': lr},
-            {'params': lora_params, 'lr': lr * 10}  # LoRA参数使用10倍学习率
+            {'params': lora_params, 'lr': lr * 10}
         ]
 
         opt_ae = torch.optim.Adam(param_groups, betas=(0.5, 0.9))
@@ -281,19 +262,17 @@ class CL_VQRefiner(pl.LightningModule):
         return [opt_ae, opt_disc], []
 
     def set_style(self, style_id):
-        """切换当前使用的风格"""
+        pass
         from taming.modules.lora import set_model_lora_active
         self.style_id = style_id
-        # 激活对应风格的LoRA层
         set_model_lora_active(self.encoder, True, style_id)
         if not self.freeze_decoder:
             set_model_lora_active(self.decoder, True, style_id)
 
     def save_style_lora(self, save_path):
-        """保存当前风格的LoRA参数，包含完整的层级前缀"""
+        pass
         state_dict = {}
         
-        # 保存编码器的LoRA参数，添加'encoder.'前缀
         for name, module in self.encoder.named_modules():
             if hasattr(module, 'lora'):
                 state_dict[f'encoder.{name}.lora.down.weight'] = module.lora.down.weight
@@ -301,7 +280,6 @@ class CL_VQRefiner(pl.LightningModule):
             if hasattr(module, 'conv_out'):
                 state_dict[f'encoder.conv_out.weight'] = module.conv_out.weight
         
-        # 保存解码器的LoRA参数，添加'decoder.'前缀
         if not self.freeze_decoder:
             for name, module in self.decoder.named_modules():
                 if hasattr(module, 'lora'):
@@ -309,23 +287,20 @@ class CL_VQRefiner(pl.LightningModule):
                     state_dict[f'decoder.{name}.lora.up.weight'] = module.lora.up.weight
                 if hasattr(module, 'conv_out'):
                     state_dict[f'decoder.conv_out.weight'] = module.conv_out.weight
-        # 保存判别器参数：
         disc_state_dict = self.loss.discriminator.state_dict()
         for k, v in disc_state_dict.items():
             state_dict[f'loss.discriminator.{k}'] = v
 
-        # 确保保存目录存在
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
         torch.save(state_dict, save_path)
         print(f"LoRA参数已保存到: {save_path}")
         print(f"保存的参数数量: {len(state_dict)}")
 
     def load_style_lora(self, load_path, style_id=None):
-        """加载指定风格的LoRA参数"""
+        pass
         if style_id is not None:
             self.style_id = style_id
         state_dict = torch.load(load_path)
-        # 加载LoRA参数
         for name, module in self.named_modules():
             if hasattr(module, 'lora'):
                 if f'style_{self.style_id}_' in module.lora_prefix:
@@ -340,18 +315,13 @@ class CL_VQRefiner(pl.LightningModule):
     def log_images(self, batch, **kwargs):
         log = dict()
 
-        # 记录开始时间
         # start_time = time.perf_counter()
         # x = self.get_input(batch, self.image_key)
         # x=x.to(self.device)
         # xrec, _ = self(x)
-        # # 记录结束时间
         # end_time = time.perf_counter()
-        # # 计算推理时间
         # inference_time = end_time - start_time
-        # # 打印推理时间
         # # print("***************************************************************")
-        # print(f"Inference time: {inference_time:.4f} seconds")  # 训练的时候执行了这个
         start_time = time.perf_counter()
         x = self.get_input(batch, self.image_key)
         x = x.to(self.device)
@@ -359,14 +329,11 @@ class CL_VQRefiner(pl.LightningModule):
         end_time = time.perf_counter()
         inference_time = end_time - start_time
         print(f"Inference time: {inference_time:.4f} seconds")
-        with open('/data/jyf/VQRefiner/QuantArt/txt/infer_time_CLoSeR.txt', 'a') as f:
-                f.write(f"{inference_time:.4f}\n")
         if x.shape[1] > 3:
             # colorize with random projection
             assert xrec.shape[1] > 3
             x = self.to_rgb(x)
             xrec = self.to_rgb(xrec)
-        # xrec = replace_high_frequency(input=x, recon=xrec)  # 替换重建图像的高频信息为输入图像的高频信息
         log["inputs"] = x
         log["reconstructions"] = xrec
         return log
@@ -663,7 +630,7 @@ class VQModel_jyf(pl.LightningModule):
         return dec
 
     def forward(self, input):
-        if isinstance(input, list):  # 测试时微调：
+        if isinstance(input, list):
             if len(input) == 3:
                 # print(self.encoder)
                 # print(self.quant_conv)
@@ -733,21 +700,15 @@ class VQModel_jyf(pl.LightningModule):
 
     def training_step(self, batch, batch_idx, optimizer_idx):
         # import sys
-        # # 打开文件，用于写入
         # with open('output_vqgan.txt', 'w') as f:
-        #     # 将标准输出（stdout）重定向到文件对象
         #     sys.stdout = f
-        #     # 所有 print 的输出将写入到文件中
         #     print(self)
         #     print("--------------------------------------------------------------------------------------------------------------")
         #     for name, param in self.named_parameters():
-        #         print(f"参数层：{name}, requires_grad={param.requires_grad}")
-        # # 重定向回标准输出
         # sys.stdout = sys.__stdout__
         # exit()
         # self.decoder.conv_out.weight.requires_grad = True
 
-        # 加depth：
         # style_img, depth_img = self.get_input(batch, self.image_key)
         # # print(x.shape)
         # # exit()
@@ -773,7 +734,6 @@ class VQModel_jyf(pl.LightningModule):
         #     self.log_dict(log_dict_disc, prog_bar=False, logger=True, on_step=True, on_epoch=True)
         #     return discloss
 
-        # 不加depth，jyf原始代码：
         x= self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
 
@@ -795,9 +755,7 @@ class VQModel_jyf(pl.LightningModule):
             return discloss
 
     
-    # 当经过多个batch, 默认49个step的训练后，会进行验证，运行validation_step函数
     def validation_step(self, batch, batch_idx):
-        # 不加depth，jyf原始模型：
         x = self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
         aeloss, log_dict_ae = self.loss(qloss, x, xrec, 0, self.global_step,
@@ -843,18 +801,13 @@ class VQModel_jyf(pl.LightningModule):
     def log_images(self, batch, **kwargs):
         log = dict()
 
-        # 记录开始时间
         # start_time = time.perf_counter()
         # x = self.get_input(batch, self.image_key)
         # x=x.to(self.device)
         # xrec, _ = self(x)
-        # # 记录结束时间
         # end_time = time.perf_counter()
-        # # 计算推理时间
         # inference_time = end_time - start_time
-        # # 打印推理时间
         # # print("***************************************************************")
-        # print(f"Inference time: {inference_time:.4f} seconds")  # 训练的时候执行了这个
         start_time = time.perf_counter()
         x = self.get_input(batch, self.image_key)
         x = x.to(self.device)
@@ -869,11 +822,9 @@ class VQModel_jyf(pl.LightningModule):
             assert xrec.shape[1] > 3
             x = self.to_rgb(x)
             xrec = self.to_rgb(xrec)
-        # xrec = replace_high_frequency(input=x, recon=xrec)  # 替换重建图像的高频信息为输入图像的高频信息
         log["inputs"] = x
         log["reconstructions"] = xrec
         return log
-            # # 将推理时间写入文件
             # with open('/data/jyf/VQRefiner/QuantArt/ori_AP_inferT.txt', 'a') as f:
             #     f.write(f"{inference_time:.4f}\n")
             # with open('/data/jyf/VQRefiner/QuantArt/Select_AP_inferT.txt', 'a') as f:
@@ -957,7 +908,6 @@ class VQModel_Downsample8(pl.LightningModule):
             self.monitor = monitor
 
         self.fine_tune_loss = 0
-    # 修改后的加载模型函数：
     def init_from_ckpt(self, path, ignore_keys=None):
         if ignore_keys is None:
             ignore_keys = []
@@ -1024,21 +974,15 @@ class VQModel_Downsample8(pl.LightningModule):
 
     def training_step(self, batch, batch_idx, optimizer_idx):
         # import sys
-        # # 打开文件，用于写入
         # with open('output_vqgan.txt', 'w') as f:
-        #     # 将标准输出（stdout）重定向到文件对象
         #     sys.stdout = f
-        #     # 所有 print 的输出将写入到文件中
         #     print(self)
         #     print("--------------------------------------------------------------------------------------------------------------")
         #     for name, param in self.named_parameters():
-        #         print(f"参数层：{name}, requires_grad={param.requires_grad}")
-        # # 重定向回标准输出
         # sys.stdout = sys.__stdout__
         # exit()
         # self.decoder.conv_out.weight.requires_grad = True
 
-        # 加depth：
         # style_img, depth_img = self.get_input(batch, self.image_key)
         # # print(x.shape)
         # # exit()
@@ -1064,7 +1008,6 @@ class VQModel_Downsample8(pl.LightningModule):
         #     self.log_dict(log_dict_disc, prog_bar=False, logger=True, on_step=True, on_epoch=True)
         #     return discloss
 
-        # 不加depth，jyf原始代码：
         x= self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
 
@@ -1120,9 +1063,7 @@ class VQModel_Downsample8(pl.LightningModule):
     #     return self.log_dict
 
     
-    # 当经过多个batch, 默认49个step的训练后，会进行验证，运行validation_step函数
     def validation_step(self, batch, batch_idx):
-        # 加depth：
         # style_img, depth_img = self.get_input(batch, self.image_key)
         # x = []
         # x.append(style_img)
@@ -1141,7 +1082,6 @@ class VQModel_Downsample8(pl.LightningModule):
         # self.log_dict(log_dict_disc)
         # return self.log_dict
         
-        # 不加depth，jyf原始模型：
         x = self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
         aeloss, log_dict_ae = self.loss(qloss, x, xrec, 0, self.global_step,
@@ -1187,10 +1127,9 @@ class VQModel_Downsample8(pl.LightningModule):
     def log_images(self, batch, **kwargs):
         log = dict()
 
-        # 记录开始时间
         start_time = time.perf_counter()
         x = self.get_input(batch, self.image_key)
-        if isinstance(x, list):  ## fyj,测试stylized和style一一对应时，用style微调codebook
+        if isinstance(x, list):
             if len(x) == 3:
                 x[0] = x[0].to(self.device)  # stylized
                 x[1] = x[1].to(self.device)  # style
@@ -1198,11 +1137,8 @@ class VQModel_Downsample8(pl.LightningModule):
                 # res = self.testing_fine_tune(x)
                 
                 xrec, _ = self(x)
-                # 记录结束时间
                 end_time = time.perf_counter()
-                # 计算推理时间
                 inference_time = end_time - start_time
-                # 打印推理时间
                 # print("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^")
                 print(f"Inference time: {inference_time:.4f} seconds")
                 if x[0].shape[1] > 3:
@@ -1222,11 +1158,8 @@ class VQModel_Downsample8(pl.LightningModule):
                 # print(x[1].shape)
                 # exit()
                 xrec, _ = self(x)
-                # 记录结束时间
                 end_time = time.perf_counter()
-                # 计算推理时间
                 inference_time = end_time - start_time
-                # 打印推理时间
                 print("&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&")
                 print(f"Inference time: {inference_time:.4f} seconds")
                 if x[0].shape[1] > 3:
@@ -1248,13 +1181,10 @@ class VQModel_Downsample8(pl.LightningModule):
                 x[0] = x[0].to(self.device)
                 x[1] = x[1].to(self.device)
                 xrec, _ = self(x)
-                # 记录结束时间
                 end_time = time.perf_counter()
-                # 计算推理时间
                 inference_time = end_time - start_time
-                # 打印推理时间
                 # print("***************************************************************")
-                print(f"Inference time: {inference_time:.4f} seconds")  # 训练的时候执行了这个
+                print(f"Inference time: {inference_time:.4f} seconds")
                 if x[0].shape[1] > 3:
                     # colorize with random projection
                     assert xrec.shape[1] > 3
@@ -1266,23 +1196,18 @@ class VQModel_Downsample8(pl.LightningModule):
             else:
                 x=x.to(self.device)
                 xrec, _ = self(x)
-                # 记录结束时间
                 end_time = time.perf_counter()
-                # 计算推理时间
                 inference_time = end_time - start_time
-                # 打印推理时间
                 # print("***************************************************************")
-                print(f"Inference time: {inference_time:.4f} seconds")  # 训练的时候执行了这个
+                print(f"Inference time: {inference_time:.4f} seconds")
                 if x.shape[1] > 3:
                     # colorize with random projection
                     assert xrec.shape[1] > 3
                     x = self.to_rgb(x)
                     xrec = self.to_rgb(xrec)
-                # xrec = replace_high_frequency(input=x, recon=xrec)  # 替换重建图像的高频信息为输入图像的高频信息
                 log["inputs"] = x
                 log["reconstructions"] = xrec
                 return log
-            # # 将推理时间写入文件
             # with open('/data/jyf/VQRefiner/QuantArt/ori_AP_inferT.txt', 'a') as f:
             #     f.write(f"{inference_time:.4f}\n")
             # with open('/data/jyf/VQRefiner/QuantArt/Select_AP_inferT.txt', 'a') as f:

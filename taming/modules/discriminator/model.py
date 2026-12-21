@@ -35,7 +35,7 @@ class NLayerDiscriminator(nn.Module):
         else:
             norm_layer = ActNorm
         if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters
-            use_bias = norm_layer.func != nn.BatchNorm2d # 如果归一化层是BatchNorm2d，那么不需要偏置
+            use_bias = norm_layer.func != nn.BatchNorm2d
         else:
             use_bias = norm_layer != nn.BatchNorm2d
 
@@ -49,8 +49,6 @@ class NLayerDiscriminator(nn.Module):
         nf_mult = 1
         nf_mult_prev = 1
         for n in range(1, n_layers):  # gradually increase the number of filters
-            # 卷积层+归一化层+LeakyReLU
-            # 增加卷积层的滤波器数量，最多增加到512（ndf * 8）
             nf_mult_prev = nf_mult
             nf_mult = min(2 ** n, 8)
             sequence += [
@@ -59,7 +57,6 @@ class NLayerDiscriminator(nn.Module):
                 nn.LeakyReLU(0.2, True)
             ]
         ### featDisc
-        # 添加卷积层+归一化层+LeakyReLU激活函数
         # ### TODO！！！
         # kw = 2
         # padw = 0
@@ -70,7 +67,6 @@ class NLayerDiscriminator(nn.Module):
             norm_layer(ndf * nf_mult),
             nn.LeakyReLU(0.2, True)
         ]
-        # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
         sequence += [
             nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map
         self.main = nn.Sequential(*sequence)
@@ -81,7 +77,6 @@ class NLayerDiscriminator(nn.Module):
 
 
 # patchGAN discriminator
-# 实例归一化（IN）作为归一化层用于鉴别器
 class InstanceNLayerDiscriminator(nn.Module):
     """Defines a PatchGAN discriminator"""
     def __init__(self, input_nc=3, ndf=64, n_layers=3, use_actnorm=False):
@@ -158,7 +153,7 @@ class featDiscriminator(nn.Module):
         else:
             norm_layer = ActNorm
         if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters
-            use_bias = norm_layer.func != nn.BatchNorm2d # 如果归一化层是BatchNorm2d，那么不需要偏置
+            use_bias = norm_layer.func != nn.BatchNorm2d
         else:
             use_bias = norm_layer != nn.BatchNorm2d
 
@@ -169,8 +164,6 @@ class featDiscriminator(nn.Module):
         nf_mult = 1
         nf_mult_prev = 1
         for n in range(1, n_layers):  # gradually increase the number of filters
-            # 卷积层+归一化层+LeakyReLU
-            # 增加卷积层的滤波器数量，最多增加到512（ndf * 8）
             nf_mult_prev = nf_mult
             nf_mult = min(2 ** n, 8)
             sequence += [
@@ -179,7 +172,6 @@ class featDiscriminator(nn.Module):
                 nn.LeakyReLU(0.2, True)
             ]
         ### featDisc
-        # 添加卷积层+归一化层+LeakyReLU激活函数
         nf_mult_prev = nf_mult
         nf_mult = min(2 ** n_layers, 8)
         sequence += [
@@ -187,7 +179,6 @@ class featDiscriminator(nn.Module):
             norm_layer(ndf * nf_mult),
             nn.LeakyReLU(0.2, True)
         ]
-        # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
         sequence += [
             nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map
         self.main = nn.Sequential(*sequence)
@@ -197,9 +188,7 @@ class featDiscriminator(nn.Module):
         return self.main(input)
     
 
-# """ 有一点效果 但仍旧会引入批量style特征 考虑减小感受野试试 """
 # class featDiscriminator(nn.Module):
-#     """ 输入[B, 256, 16, 16], 改输出通道数为 512-1024-1"""
 #     """Defines a PatchGAN discriminator as in Pix2Pix
 #         --> see https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix/blob/master/models/networks.py
 #     """
@@ -218,7 +207,6 @@ class featDiscriminator(nn.Module):
 #         else:
 #             norm_layer = ActNorm
 #         if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters
-#             use_bias = norm_layer.func != nn.BatchNorm2d # 如果归一化层是BatchNorm2d，那么不需要偏置
 #         else:
 #             use_bias = norm_layer != nn.BatchNorm2d
 
@@ -229,8 +217,6 @@ class featDiscriminator(nn.Module):
 #         # nf_mult = 1
 #         # nf_mult_prev = 1
 #         # for n in range(1, n_layers):  # gradually increase the number of filters
-#         #     # 卷积层+归一化层+LeakyReLU
-#         #     # 增加卷积层的滤波器数量，最多增加到512（ndf * 8）
 #         #     nf_mult_prev = nf_mult
 #         #     nf_mult = min(2 ** n, 8)
 #         #     sequence += [
@@ -240,7 +226,6 @@ class featDiscriminator(nn.Module):
 #         #     ]
 
 #         ### featDisc
-#         # 添加卷积层+归一化层+LeakyReLU激活函数
 #         # nf_mult_prev = nf_mult
 #         # nf_mult = min(2 ** n_layers, 8)
 #         nf_mult_prev = 1
@@ -251,7 +236,6 @@ class featDiscriminator(nn.Module):
 #             norm_layer(ndf * nf_mult),
 #             nn.LeakyReLU(0.2, True)
 #         ] # [b,512,15,15]
-#         # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
 #         sequence += [
 #             nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map # [b,1,14,14]
 #         self.main = nn.Sequential(*sequence)
@@ -261,7 +245,6 @@ class featDiscriminator(nn.Module):
 #         return self.main(input)
 
 # class featDiscriminator(nn.Module):
-#     """ 输入[B, 256, 16, 16], 改输出通道数为 512-1024-1 kw=3"""
 #     """Defines a PatchGAN discriminator as in Pix2Pix
 #         --> see https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix/blob/master/models/networks.py
 #     """
@@ -280,7 +263,6 @@ class featDiscriminator(nn.Module):
 #         else:
 #             norm_layer = ActNorm
 #         if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters
-#             use_bias = norm_layer.func != nn.BatchNorm2d # 如果归一化层是BatchNorm2d，那么不需要偏置
 #         else:
 #             use_bias = norm_layer != nn.BatchNorm2d
 
@@ -291,8 +273,6 @@ class featDiscriminator(nn.Module):
 #         # nf_mult = 1
 #         # nf_mult_prev = 1
 #         # for n in range(1, n_layers):  # gradually increase the number of filters
-#         #     # 卷积层+归一化层+LeakyReLU
-#         #     # 增加卷积层的滤波器数量，最多增加到512（ndf * 8）
 #         #     nf_mult_prev = nf_mult
 #         #     nf_mult = min(2 ** n, 8)
 #         #     sequence += [
@@ -302,7 +282,6 @@ class featDiscriminator(nn.Module):
 #         #     ]
 
 #         ### featDisc
-#         # 添加卷积层+归一化层+LeakyReLU激活函数
 #         # nf_mult_prev = nf_mult
 #         # nf_mult = min(2 ** n_layers, 8)
 #         nf_mult_prev = 1
@@ -313,7 +292,6 @@ class featDiscriminator(nn.Module):
 #             norm_layer(ndf * nf_mult),
 #             nn.LeakyReLU(0.2, True)
 #         ] # [b,512,15,15]
-#         # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
 #         sequence += [
 #             nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map # [b,1,14,14]
 #         self.main = nn.Sequential(*sequence)
@@ -323,7 +301,6 @@ class featDiscriminator(nn.Module):
 #         return self.main(input)
 
 # class featDiscriminator(nn.Module):
-#     """ 输入[B, 256, 16, 16], 改输出通道数为 512-1024-1 kw=4,2,2 s=2"""
 #     """Defines a PatchGAN discriminator as in Pix2Pix
 #         --> see https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix/blob/master/models/networks.py
 #     """
@@ -342,7 +319,6 @@ class featDiscriminator(nn.Module):
 #         else:
 #             norm_layer = ActNorm
 #         if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters
-#             use_bias = norm_layer.func != nn.BatchNorm2d # 如果归一化层是BatchNorm2d，那么不需要偏置
 #         else:
 #             use_bias = norm_layer != nn.BatchNorm2d
 
@@ -353,8 +329,6 @@ class featDiscriminator(nn.Module):
 #         # nf_mult = 1
 #         # nf_mult_prev = 1
 #         # for n in range(1, n_layers):  # gradually increase the number of filters
-#         #     # 卷积层+归一化层+LeakyReLU
-#         #     # 增加卷积层的滤波器数量，最多增加到512（ndf * 8）
 #         #     nf_mult_prev = nf_mult
 #         #     nf_mult = min(2 ** n, 8)
 #         #     sequence += [
@@ -364,7 +338,6 @@ class featDiscriminator(nn.Module):
 #         #     ]
 
 #         ### featDisc
-#         # 添加卷积层+归一化层+LeakyReLU激活函数
 #         # nf_mult_prev = nf_mult
 #         # nf_mult = min(2 ** n_layers, 8)
 #         nf_mult_prev = 1
@@ -376,7 +349,6 @@ class featDiscriminator(nn.Module):
 #             norm_layer(ndf * nf_mult),
 #             nn.LeakyReLU(0.2, True)
 #         ] # [b,512,15,15]
-#         # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
 #         sequence += [
 #             nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=2, padding=padw)]  # output 1 channel prediction map # [b,1,14,14]
 #         self.main = nn.Sequential(*sequence)
@@ -387,7 +359,6 @@ class featDiscriminator(nn.Module):
 
 
 # patchGAN discriminator
-# 光谱归一化（SN）作为归一化层用于鉴别器
 # self.disGB = Discriminator(input_nc=3, ndf=self.ch, n_layers=7).to(self.device) # ch = 64
 # self.disLB = Discriminator(input_nc=3, ndf=self.ch, n_layers=5).to(self.device) # ch = 64
 class SNDiscriminator(nn.Module):
@@ -569,12 +540,11 @@ class EsDiscriminator(nn.Module):
                                     in_channels=3,
                                     out_ch=3,
                                     ch=128,
-                                    ch_mult=[1,1,2,2,4], # 每个分辨率级别的通道数的倍增因子
+                                    ch_mult=[1,1,2,2,4],
                                     num_res_blocks=2,
                                     attn_resolutions=[16],
                                     dropout=0.0)
 
-        # 添加卷积层，将特征映射到一个通道，输出判别器的决策结果
         self.conv = nn.Conv2d(embed_dim, 1, kernel_size=4, stride=1, padding=1)  # output 1 channel prediction map
 
         ckpt_dec = torch.load(checkpoint_s, map_location='cpu')['state_dict']
@@ -591,8 +561,6 @@ class EsDiscriminator(nn.Module):
 
 ####################################################################################
 # patchGAN discriminator
-# + cls 类似 ACGAN
-###  目前最终版 1201
 ### deformable style
 
 class ClsInstanceNLayerDiscriminator(nn.Module):
@@ -681,7 +649,6 @@ class ClsInstanceNLayerDiscriminator(nn.Module):
 
 ####################################################################################
 # patchGAN discriminator
-# + cls 多分类头 : fc + linear
 class CLS_Head(nn.Module):
     def __init__(self, inplanes, planes, drop_rate=0.15):
         super(CLS_Head, self).__init__()
@@ -738,7 +705,6 @@ class CLS_Head(nn.Module):
 
 
 ####################################################################################
-### 目前效果最佳！！！！！
 class MultiClsInstanceNLayerDiscriminator(nn.Module):
     """Defines a PatchGAN discriminator"""
     def __init__(self, input_nc=3, ndf=64, n_layers=3, use_actnorm=False, attr_num = 15):

@@ -270,7 +270,7 @@ class VQModel_woRef(pl.LightningModule):
                                         remap=remap, sane_index_shape=sane_index_shape)
         self.quantize_dec = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
-        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1) 对输入进行线性变换，全连接层
+        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
         self.quant_conv_real = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1)
         self.post_quant_conv = torch.nn.Conv2d(embed_dim, ddconfig["z_channels"], 1) # (256, 256, 1)
 
@@ -305,8 +305,8 @@ class VQModel_woRef(pl.LightningModule):
             self.init_from_ckpt(ckpt_path, ignore_keys=ignore_keys)
             
         if colorize_nlabels is not None:
-            assert type(colorize_nlabels)==int # 确保 colorize_nlabels 的类型为整数 (int)
-            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1)) # 缓冲区是模型参数的一部分，其值不会被训练（即它是不可学习的），并且在模型的保存和加载过程中会被保持
+            assert type(colorize_nlabels)==int
+            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1))
         if monitor is not None:
             self.monitor = monitor
 
@@ -339,7 +339,7 @@ class VQModel_woRef(pl.LightningModule):
 
     #################################################################################
     def encode_fc2style(self, x, quantize=True):
-        """ Ec编码后的特征去cartoon codebook上查找替换 """
+        pass
         h = self.encoder(x)
         h = self.quant_conv(h)
         if not quantize:
@@ -366,7 +366,7 @@ class VQModel_woRef(pl.LightningModule):
     def transfer(self, x, quantize=True):
         with torch.no_grad():  
             quant_x, _, _ = self.encode(x, quantize=True) 
-            quant_x = quant_x.detach() # 从计算图中分离，不再具有梯度信息
+            quant_x = quant_x.detach()
             # quant_ref, _, info_ref = self.encode_real(ref, quantize=True)
             # indices_ref = info_ref[2]
             # quant_ref = quant_ref.detach()
@@ -499,7 +499,7 @@ class VQModel_woRef_1(pl.LightningModule):
                                         remap=remap, sane_index_shape=sane_index_shape)
         self.quantize_dec = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
-        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1) 对输入进行线性变换，全连接层
+        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
         self.quant_conv_real = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1)
         self.post_quant_conv = torch.nn.Conv2d(embed_dim, ddconfig["z_channels"], 1) # (256, 256, 1)
 
@@ -534,8 +534,8 @@ class VQModel_woRef_1(pl.LightningModule):
             self.init_from_ckpt(ckpt_path, ignore_keys=ignore_keys)
             
         if colorize_nlabels is not None:
-            assert type(colorize_nlabels)==int # 确保 colorize_nlabels 的类型为整数 (int)
-            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1)) # 缓冲区是模型参数的一部分，其值不会被训练（即它是不可学习的），并且在模型的保存和加载过程中会被保持
+            assert type(colorize_nlabels)==int
+            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1))
         if monitor is not None:
             self.monitor = monitor
 
@@ -568,7 +568,7 @@ class VQModel_woRef_1(pl.LightningModule):
 
 #################################################################################
     def encode_fcq2fsq(self, x, quantize=True):
-        """ fcq 去cartoon codebook上查找替换 得到fsq """
+        pass
         quant, emb_loss, info = self.quantize_dec(x)
         return quant, emb_loss, info
 #################################################################################
@@ -591,7 +591,7 @@ class VQModel_woRef_1(pl.LightningModule):
     def transfer(self, x, quantize=True):
         with torch.no_grad():  
             quant_x, _, _ = self.encode(x, quantize=True) 
-            quant_x = quant_x.detach() # 从计算图中分离，不再具有梯度信息
+            quant_x = quant_x.detach()
             # quant_ref, _, info_ref = self.encode_real(ref, quantize=True)
             # indices_ref = info_ref[2]
             # quant_ref = quant_ref.detach()
@@ -693,8 +693,8 @@ class VQModel_woRef_1(pl.LightningModule):
         return log
 
 class VQModel_woRef_2(pl.LightningModule):
-    """ 1.2.1 photo -> Ec -> fc -> cartoon codebook -> Ds -> cartoon 无需要训练的模块，仅测试 """
-    """ 1.2.2 photo -> Es -> fc -> cartoon codebook -> Ds -> cartoon 无需要训练的模块，仅测试 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -725,7 +725,7 @@ class VQModel_woRef_2(pl.LightningModule):
                                         remap=remap, sane_index_shape=sane_index_shape)
         self.quantize_dec = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
-        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1) 对输入进行线性变换，全连接层
+        self.quant_conv = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
         self.quant_conv_real = torch.nn.Conv2d(ddconfig["z_channels"], embed_dim, 1) # (256, 256, 1)
         self.post_quant_conv = torch.nn.Conv2d(embed_dim, ddconfig["z_channels"], 1) # (256, 256, 1)
 
@@ -760,8 +760,8 @@ class VQModel_woRef_2(pl.LightningModule):
             self.init_from_ckpt(ckpt_path, ignore_keys=ignore_keys)
             
         if colorize_nlabels is not None:
-            assert type(colorize_nlabels)==int # 确保 colorize_nlabels 的类型为整数 (int)
-            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1)) # 缓冲区是模型参数的一部分，其值不会被训练（即它是不可学习的），并且在模型的保存和加载过程中会被保持
+            assert type(colorize_nlabels)==int
+            self.register_buffer("colorize", torch.randn(3, colorize_nlabels, 1, 1))
         if monitor is not None:
             self.monitor = monitor
 
@@ -794,7 +794,7 @@ class VQModel_woRef_2(pl.LightningModule):
 
 #################################################################################
     def encode_fc2style(self, x, quantize=True):
-        """ Ec编码后的特征去cartoon codebook上查找替换 """
+        pass
         h = self.encoder(x)
         h = self.quant_conv(h)
         if not quantize:
@@ -803,7 +803,7 @@ class VQModel_woRef_2(pl.LightningModule):
         return quant, emb_loss, info
     
     def encode_fs2style(self, x, quantize=True):
-        """ Es编码后的特征去cartoon codebook上查找替换 """
+        pass
         h = self.encoder_real(x)
         h = self.quant_conv_real(h)
         if not quantize:
@@ -830,7 +830,6 @@ class VQModel_woRef_2(pl.LightningModule):
     # def transfer(self, x, quantize=True):
     #     with torch.no_grad():  
     #         quant_x, _, _ = self.encode(x, quantize=True) 
-    #         quant_x = quant_x.detach() # 从计算图中分离，不再具有梯度信息
     #         # quant_ref, _, info_ref = self.encode_real(ref, quantize=True)
     #         # indices_ref = info_ref[2]
     #         # quant_ref = quant_ref.detach()
@@ -1157,7 +1156,7 @@ class VQModel_woRef2(pl.LightningModule):
 
 class VQModel_woRef2_1(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 2.1 + SGA(Attention中计算qkv的Conv替换为变形卷积DCNv4) """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -1367,8 +1366,8 @@ class VQModel_woRef2_1(pl.LightningModule):
 
 class VQModel_woRef2_2(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 2.0 + SGA(去除codebook) """
-    """ loss修改 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -1577,7 +1576,7 @@ class VQModel_woRef2_2(pl.LightningModule):
 
 
 class VQModel_woRef3(pl.LightningModule):
-    """ 3.0 photo -> Ec -> photo codebook -> cartoon codebook -> Ds -> cartoon 无需要训练的模块，仅测试 """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -1793,7 +1792,7 @@ class VQModel_woRef3(pl.LightningModule):
         return log
 
 class VQModel_woRef3_1(pl.LightningModule):
-    """ 3.1 photo -> Ec -> photo codebook -> 类SGA(resblock + self attention) -> cartoon codebook -> Ds -> cartoon  """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -1829,7 +1828,6 @@ class VQModel_woRef3_1(pl.LightningModule):
 
         self.model_x2y = StyleTransferModule1(embed_dim, block_num=6, residual=use_residual, use_conv=use_conv, use_selfatt=use_selfatt)
     #####################################################################################
-    ###  TODO：修改loss without ref                                                   ###
     #####################################################################################
         self.loss = instantiate_from_config(lossconfig)
         
@@ -2006,7 +2004,7 @@ class VQModel_woRef3_1(pl.LightningModule):
 
 
 class VQModel_woRef3_3(pl.LightningModule):
-    """ 3.0 photo -> Ec -> photo codebook -> cartoon codebook -> Ds -> cartoon 无需要训练的模块，仅测试 """
+    pass
     """ 3.3 photo -> Ec -> photo codebook -> DCNv4 -> cartoon codebook -> Ds -> cartoon ++ img loss """
     def __init__(self,
                  ddconfig,
@@ -2221,7 +2219,7 @@ class VQModel_woRef3_3(pl.LightningModule):
 
 
 class VQModel_woRef3_5(pl.LightningModule):
-    """ 3.5.0 photo -> Ec -> photo codebook -> SGA(fcq分别作为input和ref) -> cartoon codebook -> Ds -> cartoon """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2432,9 +2430,9 @@ class VQModel_woRef3_5(pl.LightningModule):
 
 
 class VQModel_woRef3_51(pl.LightningModule):
-    """ 3.5.0 photo -> Ec -> photo codebook -> SGA(fcq分别作为input和ref) -> cartoon codebook -> Ds -> cartoon """
-    """ 3.5.1 3.5.0 + SGA (attention中的conv替换为DCNv4) """
-    """ 3.5.1 3.5.0 + SGA (attention中的conv替换为DCNv4) use_residual=False """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2646,9 +2644,9 @@ class VQModel_woRef3_51(pl.LightningModule):
 
 
 class VQModel_woRef3_52(pl.LightningModule):
-    """ 3.5.0 photo -> Ec -> photo codebook -> SGA(fcq分别作为input和ref) -> cartoon codebook -> Ds -> cartoon """
-    """ 3.5.1 3.5.0 + SGA (attention中的conv替换为DCNv4) """
-    """ 3.5.2 3.5.0 + SGA (cross attention之间的q计算替换为DCNv4) """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -2860,7 +2858,7 @@ class VQModel_woRef3_52(pl.LightningModule):
 
 class VQModel_woRef4(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 4.0  2.0+类似AdaAttn的局部特征损失 """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3082,8 +3080,8 @@ class VQModel_woRef4(pl.LightningModule):
 
 class VQModel_woRef4_1(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 4.0  2.0 +类似AdaAttn的局部特征损失 """
-    """ 4.1  4.0 + qkv中的conv换成3×3 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3305,9 +3303,9 @@ class VQModel_woRef4_1(pl.LightningModule):
     
 class VQModel_woRef4_2(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 4.0  2.0 +类似AdaAttn的局部特征损失 y_和quant_y """
-    """ 4.1  4.0 + qkv中的conv换成3×3 """
-    """ 4.2  2.0 + 类似AdaAttn的局部特征损失 h_和 hx + qkv中的conv换成3×3 """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -3536,9 +3534,9 @@ class VQModel_woRef4_2(pl.LightningModule):
     
 class VQModel_woRef4_3(pl.LightningModule):
     """ 2.0 photo -> Ec/Es -> photo/cartoon codebook -> SGA -> Ds -> cartoon """
-    """ 4.0  2.0 +类似AdaAttn的局部特征损失 y_和quant_y """
-    """ 4.1  4.0 + qkv中的conv换成3×3 """
-    """ 4.2  2.0 + 类似AdaAttn的局部特征损失 h_和 hx + qkv中的conv换成3×3 """
+    pass
+    pass
+    pass
     """ 4.3  4.2 + img patchgan adv loss"""
     def __init__(self,
                  ddconfig,
@@ -3772,8 +3770,8 @@ class VQModel_woRef4_3(pl.LightningModule):
 
 class VQModel_transformer(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 需要添加一些约束损失，约束风格和结构 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4007,7 +4005,7 @@ class VQModel_transformer(pl.LightningModule):
 
 class VQModel_transformer1(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 5.1 5.0中Ec可训练 """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4247,9 +4245,9 @@ class VQModel_transformer1(pl.LightningModule):
 
 class VQModel_transformer2(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 5.1 photo -> Ec/Es -> concat 特征 -> transformer """
-    """ 待选 """
-    """ 需要添加一些约束损失，约束风格和结构 """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -4501,7 +4499,7 @@ class VQModel_transformer2(pl.LightningModule):
 
 class VQModel_transformer_cliploss(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
+    pass
     """ + cliploss """
     def __init__(self,
                  ddconfig,

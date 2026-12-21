@@ -9,10 +9,10 @@ class AttributePredictor(nn.Module):
         super(AttributePredictor, self).__init__()
         self.conv1 = nn.Conv2d(256, 768, kernel_size=1, stride=1, padding=0)
         self.relu = nn.ReLU()
-        self.gap = nn.AdaptiveAvgPool2d((1, 1))  # 全局平均池化
+        self.gap = nn.AdaptiveAvgPool2d((1, 1))
         self.flatten = nn.Flatten()
-        self.fc1 = nn.Linear(768, 256)  # MLP的第一层
-        self.fc2 = nn.Linear(256, attribute_num)  # MLP的第二层
+        self.fc1 = nn.Linear(768, 256)
+        self.fc2 = nn.Linear(256, attribute_num)
 
     def forward(self, x): # [5,256,16,16]
         x = self.conv1(x) # [5,768,16,16]

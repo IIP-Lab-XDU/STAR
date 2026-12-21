@@ -15,30 +15,25 @@ import torch
 from taming.modules.DepthAnythingV2_main.depth_anything_v2.dpt import DepthAnythingV2
 
 # def apply_random_distortion(img):
-#     # 随机调整亮度
 #     if random.random() < 0.5:
 #         enhancer = ImageEnhance.Brightness(img)
 #         factor = random.uniform(0.6, 1.4)
 #         img = enhancer.enhance(factor)
 
-#     # 随机调整对比度
 #     if random.random() < 0.5:
 #         enhancer = ImageEnhance.Contrast(img)
 #         factor = random.uniform(0.6, 1.4)
 #         img = enhancer.enhance(factor)
 
-#     # 随机颜色扰动
 #     if random.random() < 0.5:
 #         enhancer = ImageEnhance.Color(img)
 #         factor = random.uniform(0.6, 1.4)
 #         img = enhancer.enhance(factor)
 
-#     # 随机添加高斯模糊
 #     if random.random() < 0.3:
 #         radius = random.uniform(0.5, 2.0)
 #         img = img.filter(ImageFilter.GaussianBlur(radius))
 
-#     # 随机添加高斯噪声
 #     if random.random() < 0.4:
 #         img_np = np.array(img).astype(np.float32)
 #         noise = np.random.normal(0, 10, img_np.shape)
@@ -123,10 +118,7 @@ class UnpairedImagePathsTrain(Dataset):
         #     self._length = len(paths1)
         
 
-        ### self._length = 1000为标准
         self._length = 8000
-        # 如果 paths1 或 paths2 超过 1000，则截断
-        # 如果 paths1 或 paths2 小于 1000，则重复填充到1000
         if len(paths1) > self._length:
             paths1 = paths1[:self._length]
         else:
@@ -236,10 +228,7 @@ class UnpairedImagePaths(Dataset):
         #     self._length = len(paths1)
         
 
-        ### self._length = 1000为标准
         self._length = 1000
-        # 如果 paths1 或 paths2 超过 1000，则截断
-        # 如果 paths1 或 paths2 小于 1000，则重复填充到1000
         if len(paths1) > self._length:
             paths1 = paths1[:self._length]
         else:
@@ -347,9 +336,9 @@ class UnpairedImagePathsTest(Dataset):
             # self._length = min(len(paths1), len(paths2)) # len(paths1) 
 
             self._length = max(len(paths1), len(paths2)) # len(img1_paths)
-            if len(paths1) > len(paths2): # img1比img2多
+            if len(paths1) > len(paths2):
                 paths2 = paths2 * (len(paths1) // len(paths2)) + paths2[:len(paths1) % len(paths2)]
-            else: # img2比img1多
+            else:
                 paths1 = paths1 * (len(paths2) // len(paths1)) + paths1[:len(paths2) % len(paths1)]
 
 
@@ -488,7 +477,6 @@ class ImagePaths(Dataset):
         if not image.mode == "RGB":
             image = image.convert("RGB")
 
-        # ### 在这儿对输入图像进行随机失真操作(只有下面这一行)：
         # image = apply_random_distortion(image)
 
         image = np.array(image).astype(np.uint8)
@@ -654,7 +642,6 @@ class ImagePathsAnno(Dataset):
         example = dict()
         example["image"] = self.preprocess_image(self.labels["file_path_"][i])
 
-        # 通过文件名确保配对关系
         image_file = os.path.basename(self.labels["file_path_"][i])
         example["anno"] = self.preprocess_anno(self.anno[image_file])
 
@@ -779,7 +766,6 @@ class ITLPaths(Dataset):
         example = dict()
         example["image"] = self.preprocess_image(self.labels["file_path_"][i])
 
-        # 通过文件名确保配对关系
         image_file = os.path.basename(self.labels["file_path_"][i])
         example["annotation"] = self.annotation[image_file]
 
@@ -806,23 +792,23 @@ class UnpairedImageTextPaths(Dataset):
         img1_paths = []
         files1 = os.listdir(img1_dir)
         for file in files1:
-            img1_paths.append(os.path.join(img1_dir, file)) # img1的文件路径
-        self.text1_dir = text1_dir # text1的文件目录
+            img1_paths.append(os.path.join(img1_dir, file))
+        self.text1_dir = text1_dir
                 
         ### paths of folder 2 (img+text) ###
         img2_paths = []
         files2 = os.listdir(img2_dir)
         for file in files2:
-            img2_paths.append(os.path.join(img2_dir, file)) # img2的文件路径
-        self.text2_dir = text2_dir # text2的文件目录
+            img2_paths.append(os.path.join(img2_dir, file))
+        self.text2_dir = text2_dir
         
         if len(img2_paths) > 1: 
             # self._length = min(len(img1_paths), len(img2_paths)) # len(img1_paths)
 
             self._length = max(len(img1_paths), len(img2_paths)) # len(img1_paths)
-            if len(img1_paths) > len(img2_paths): # img1比img2多
+            if len(img1_paths) > len(img2_paths):
                 img2_paths = img2_paths * (len(img1_paths) // len(img2_paths)) + img2_paths[:len(img1_paths) % len(img2_paths)]
-            else: # img2比img1多
+            else:
                 img1_paths = img1_paths * (len(img2_paths) // len(img1_paths)) + img1_paths[:len(img2_paths) % len(img1_paths)]
 
         else: # single style in a folder
@@ -834,7 +820,7 @@ class UnpairedImageTextPaths(Dataset):
         if self.size is not None and self.size > 0:
             self.rescaler = albumentations.Resize(height=self.size,width=self.size)
             # self.rescaler = albumentations.SmallestMaxSize(max_size = self.size)
-            if not self.random_crop: # run 从中心位置裁剪
+            if not self.random_crop:
                 self.cropper = albumentations.CenterCrop(height=self.size,width=self.size)
             else:
                 self.cropper = albumentations.RandomCrop(height=self.size,width=self.size)
@@ -878,7 +864,6 @@ class UnpairedImageTextPaths(Dataset):
         return caption
 
     def get_paired_text(self, image_path, text_dir):
-        # 通过文件名确保配对关系
         img_file = os.path.basename(image_path)
         filename, _ = os.path.splitext(img_file)
         text_file = filename + ".txt"
@@ -895,7 +880,7 @@ class UnpairedImageTextPaths(Dataset):
         example["image1"], example["image1_path"] = self.preprocess_image(self.img1_paths[i])
         example["text1"] = self.preprocess_caption(self.get_paired_text(example["image1_path"], self.text1_dir))
 
-        i2 = random.randrange(len(self.img2_paths)) # 从 paths2列表的长度范围内随机选择一个索引值，存储在i2变量中。即随机选择 paths2列表中的一个图像进行处理
+        i2 = random.randrange(len(self.img2_paths))
         example["image2"], example["image2_path"] = self.preprocess_image(self.img2_paths[i2])
         example["text2"] = self.preprocess_caption(self.get_paired_text(example["image2_path"], self.text2_dir))
 
@@ -912,23 +897,23 @@ class UnpairedImageTextPathsTest(Dataset):
         img1_paths = []
         files1 = os.listdir(img1_dir)
         for file in files1:
-            img1_paths.append(os.path.join(img1_dir, file)) # img1的文件路径
-        self.text1_dir = text1_dir # text1的文件目录
+            img1_paths.append(os.path.join(img1_dir, file))
+        self.text1_dir = text1_dir
                 
         ### paths of folder 2 (img+text) ###
         img2_paths = []
         files2 = os.listdir(img2_dir)
         for file in files2:
-            img2_paths.append(os.path.join(img2_dir, file)) # img2的文件路径
-        self.text2_dir = text2_dir # text2的文件目录
+            img2_paths.append(os.path.join(img2_dir, file))
+        self.text2_dir = text2_dir
         
         if len(img2_paths) > 1: 
             # self._length = min(len(img1_paths), len(img2_paths)) # len(img1_paths)
 
             self._length = max(len(img1_paths), len(img2_paths)) # len(img1_paths)
-            if len(img1_paths) > len(img2_paths): # img1比img2多
+            if len(img1_paths) > len(img2_paths):
                 img2_paths = img2_paths * (len(img1_paths) // len(img2_paths)) + img2_paths[:len(img1_paths) % len(img2_paths)]
-            else: # img2比img1多
+            else:
                 img1_paths = img1_paths * (len(img2_paths) // len(img1_paths)) + img1_paths[:len(img2_paths) % len(img1_paths)]
 
         else: # single style in a folder
@@ -940,7 +925,7 @@ class UnpairedImageTextPathsTest(Dataset):
         if self.size is not None and self.size > 0:
             self.rescaler = albumentations.Resize(height=self.size,width=self.size)
             # self.rescaler = albumentations.SmallestMaxSize(max_size = self.size)
-            if not self.random_crop: # run 从中心位置裁剪
+            if not self.random_crop:
                 self.cropper = albumentations.CenterCrop(height=self.size,width=self.size)
             else:
                 self.cropper = albumentations.RandomCrop(height=self.size,width=self.size)
@@ -984,7 +969,6 @@ class UnpairedImageTextPathsTest(Dataset):
         return caption
 
     def get_paired_text(self, image_path, text_dir):
-        # 通过文件名确保配对关系
         img_file = os.path.basename(image_path)
         filename, _ = os.path.splitext(img_file)
         text_file = filename + ".txt"
@@ -1001,7 +985,7 @@ class UnpairedImageTextPathsTest(Dataset):
         example["image1"], example["image1_path"] = self.preprocess_image(self.img1_paths[i])
         example["text1"] = self.preprocess_caption(self.get_paired_text(example["image1_path"], self.text1_dir))
 
-        i2 = random.randrange(len(self.img2_paths)) # 从 paths2列表的长度范围内随机选择一个索引值，存储在i2变量中。即随机选择 paths2列表中的一个图像进行处理
+        i2 = random.randrange(len(self.img2_paths))
         example["image2"], example["image2_path"] = self.preprocess_image(self.img2_paths[i2])
         example["text2"] = self.preprocess_caption(self.get_paired_text(example["image2_path"], self.text2_dir))
 
@@ -1043,33 +1027,28 @@ class UnpairedITLPaths(Dataset):
         img1_paths = []
         files1 = os.listdir(img1_dir)
         for file in files1:
-            img1_paths.append(os.path.join(img1_dir, file)) # img1的文件路径
-        self.text1_dir = text1_dir # text1的文件目录
+            img1_paths.append(os.path.join(img1_dir, file))
+        self.text1_dir = text1_dir
                 
         ### paths of folder 2 (img+text) ###
         img2_paths = []
         files2 = os.listdir(img2_dir)
         for file in files2:
-            img2_paths.append(os.path.join(img2_dir, file)) # img2的文件路径
-        self.text2_dir = text2_dir # text2的文件目录
+            img2_paths.append(os.path.join(img2_dir, file))
+        self.text2_dir = text2_dir
         
         # if len(img2_paths) > 1: 
         #     self._length = min(len(img1_paths), len(img2_paths)) # len(img1_paths)
 
         #     # self._length = max(len(img1_paths), len(img2_paths)) # len(img1_paths)
-        #     # if len(img1_paths) > len(img2_paths): # img1比img2多
         #     #     img2_paths = img2_paths * (len(img1_paths) // len(img2_paths)) + img2_paths[:len(img1_paths) % len(img2_paths)]
-        #     # else: # img2比img1多
         #     #     img1_paths = img1_paths * (len(img2_paths) // len(img1_paths)) + img1_paths[:len(img2_paths) % len(img1_paths)]
 
         # else: # single style in a folder
         #     img2_paths = img2_paths * len(img1_paths)
         #     self._length = len(img1_paths)
         
-        ### self._length = 8000为标准
         self._length = 8000
-        # 如果 img1_paths 或 img2_paths 超过 8000，则截断
-        # 如果 img1_paths 或 img2_paths 小于 8000，则重复填充到 8000
         if len(img1_paths) > self._length:
             img1_paths = img1_paths[:self._length]
         else:
@@ -1086,7 +1065,7 @@ class UnpairedITLPaths(Dataset):
         if self.size is not None and self.size > 0:
             self.rescaler = albumentations.Resize(height=self.size,width=self.size)
             # self.rescaler = albumentations.SmallestMaxSize(max_size = self.size)
-            if not self.random_crop: # run 从中心位置裁剪
+            if not self.random_crop:
                 self.cropper = albumentations.CenterCrop(height=self.size,width=self.size)
             else:
                 self.cropper = albumentations.RandomCrop(height=self.size,width=self.size)
@@ -1135,7 +1114,6 @@ class UnpairedITLPaths(Dataset):
         return anno
 
     def get_paired_text(self, image_path, text_dir):
-        # 通过文件名确保配对关系
         img_file = os.path.basename(image_path)
         filename, _ = os.path.splitext(img_file)
         text_file = filename + ".txt"
@@ -1151,11 +1129,10 @@ class UnpairedITLPaths(Dataset):
         example = dict()
         example["image1"], example["image1_path"] = self.preprocess_image(self.img1_paths[i])
         example["text1"] = self.preprocess_caption(self.get_paired_text(example["image1_path"], self.text1_dir))
-        # 通过文件名确保配对关系
         image_file1 = os.path.basename(example["image1_path"])
         example["anno1"] = self.preprocess_anno(self.anno1[image_file1])
 
-        i2 = random.randrange(len(self.img2_paths)) # 从 paths2列表的长度范围内随机选择一个索引值，存储在i2变量中。即随机选择 paths2列表中的一个图像进行处理
+        i2 = random.randrange(len(self.img2_paths))
         example["image2"], example["image2_path"] = self.preprocess_image(self.img2_paths[i2])
         example["text2"] = self.preprocess_caption(self.get_paired_text(example["image2_path"], self.text2_dir))
         image_file2 = os.path.basename(example["image2_path"])
@@ -1176,33 +1153,28 @@ class UnpairedITPaths(Dataset):
         img1_paths = []
         files1 = os.listdir(img1_dir)
         for file in files1:
-            img1_paths.append(os.path.join(img1_dir, file)) # img1的文件路径
-        self.text1_dir = text1_dir # text1的文件目录
+            img1_paths.append(os.path.join(img1_dir, file))
+        self.text1_dir = text1_dir
                 
         ### paths of folder 2 (img+text) ###
         img2_paths = []
         files2 = os.listdir(img2_dir)
         for file in files2:
-            img2_paths.append(os.path.join(img2_dir, file)) # img2的文件路径
-        self.text2_dir = text2_dir # text2的文件目录
+            img2_paths.append(os.path.join(img2_dir, file))
+        self.text2_dir = text2_dir
         
         # if len(img2_paths) > 1: 
         #     self._length = min(len(img1_paths), len(img2_paths)) # len(img1_paths)
 
         #     # self._length = max(len(img1_paths), len(img2_paths)) # len(img1_paths)
-        #     # if len(img1_paths) > len(img2_paths): # img1比img2多
         #     #     img2_paths = img2_paths * (len(img1_paths) // len(img2_paths)) + img2_paths[:len(img1_paths) % len(img2_paths)]
-        #     # else: # img2比img1多
         #     #     img1_paths = img1_paths * (len(img2_paths) // len(img1_paths)) + img1_paths[:len(img2_paths) % len(img1_paths)]
 
         # else: # single style in a folder
         #     img2_paths = img2_paths * len(img1_paths)
         #     self._length = len(img1_paths)
         
-        ### self._length = 8000为标准
         self._length = 8000
-        # 如果 img1_paths 或 img2_paths 超过 8000，则截断
-        # 如果 img1_paths 或 img2_paths 小于 8000，则重复填充到 8000
         if len(img1_paths) > self._length:
             img1_paths = img1_paths[:self._length]
         else:
@@ -1219,7 +1191,7 @@ class UnpairedITPaths(Dataset):
         if self.size is not None and self.size > 0:
             self.rescaler = albumentations.Resize(height=self.size,width=self.size)
             # self.rescaler = albumentations.SmallestMaxSize(max_size = self.size)
-            if not self.random_crop: # run 从中心位置裁剪
+            if not self.random_crop:
                 self.cropper = albumentations.CenterCrop(height=self.size,width=self.size)
             else:
                 self.cropper = albumentations.RandomCrop(height=self.size,width=self.size)
@@ -1263,7 +1235,6 @@ class UnpairedITPaths(Dataset):
         return caption
 
     def get_paired_text(self, image_path, text_dir):
-        # 通过文件名确保配对关系
         img_file = os.path.basename(image_path)
         filename, _ = os.path.splitext(img_file)
         text_file = filename + ".txt"
@@ -1280,7 +1251,7 @@ class UnpairedITPaths(Dataset):
         example["image1"], example["image1_path"] = self.preprocess_image(self.img1_paths[i])
         example["text1"] = self.preprocess_caption(self.get_paired_text(example["image1_path"], self.text1_dir))
 
-        i2 = random.randrange(len(self.img2_paths)) # 从 paths2列表的长度范围内随机选择一个索引值，存储在i2变量中。即随机选择 paths2列表中的一个图像进行处理
+        i2 = random.randrange(len(self.img2_paths))
         example["image2"], example["image2_path"] = self.preprocess_image(self.img2_paths[i2])
         example["text2"] = self.preprocess_caption(self.get_paired_text(example["image2_path"], self.text2_dir))
 

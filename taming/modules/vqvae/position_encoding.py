@@ -34,10 +34,7 @@ class NestedTensor(object):
 
 
 class PositionEmbeddingSine(nn.Module):
-    """
-    This is a more standard version of the position embedding, very similar to the one
-    used by the Attention is all you need paper, generalized to work on images. 正余弦位置编码
-    """
+    pass
     def __init__(self, num_pos_feats=64, temperature=10000, normalize=False, scale=None):
         super().__init__()
         self.num_pos_feats = num_pos_feats
@@ -73,10 +70,8 @@ class PositionEmbeddingSine(nn.Module):
 
 
 class PositionEmbeddingLearned(nn.Module):
-    """
-    Absolute pos embedding, learned. 可学习的位置编码
-    """
-    def __init__(self, num_pos_feats=256): # 位置嵌入的特征维度数
+    pass
+    def __init__(self, num_pos_feats=256):
         super().__init__()
         self.row_embed = nn.Embedding(50, num_pos_feats)
         self.col_embed = nn.Embedding(50, num_pos_feats)
@@ -101,7 +96,7 @@ class PositionEmbeddingLearned(nn.Module):
 
 
 def build_position_encoding(x, hidden_dim, mode):
-    """ 根据输入的参数 args 中的配置选择不同的位置编码方式 """
+    pass
     N_steps = hidden_dim // 2
     if mode in ('v2', 'sine'):
         # TODO find a better way of exposing other arguments
@@ -112,15 +107,12 @@ def build_position_encoding(x, hidden_dim, mode):
         raise ValueError(f"not supported {mode}")
     
     # x:(b, c, h, w)
-    mask = torch.ones_like(x, dtype=torch.bool) # 假设全是有效数据，没有填充
-    # 创建 NestedTensor
+    mask = torch.ones_like(x, dtype=torch.bool)
     nested_tensor = NestedTensor(x, mask)
     
-    # 计算位置编码
     pos_encoding = position_embedding(nested_tensor)
 
-    # 将位置编码加到输入特征上
-    x_with_pos = x + pos_encoding  # 将位置编码加到特征 x 上
+    x_with_pos = x + pos_encoding
 
     # return position_embedding
     return x_with_pos

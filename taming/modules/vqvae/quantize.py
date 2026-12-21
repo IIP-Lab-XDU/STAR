@@ -374,12 +374,12 @@ class VectorQuantizer2_jyf(nn.Module):
         self.embedding = nn.Embedding(self.n_e, self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -390,8 +390,6 @@ class VectorQuantizer2_jyf(nn.Module):
         self.sane_index_shape = sane_index_shape
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -406,8 +404,6 @@ class VectorQuantizer2_jyf(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -418,14 +414,7 @@ class VectorQuantizer2_jyf(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -434,26 +423,19 @@ class VectorQuantizer2_jyf(nn.Module):
         z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
 
-        min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+        min_encoding_indices = torch.argmin(d, dim=1)
+        z_q = self.embedding(min_encoding_indices).view(z.shape)
         perplexity = None
         min_encodings = None
 
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                    torch.mean((z_q - z.detach()) ** 2)
-        else: # True 使用旧版的损失计算方式
-            # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+        else:
             #######################################################################
             # stage-1
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -464,9 +446,6 @@ class VectorQuantizer2_jyf(nn.Module):
             #######################################################################
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -483,20 +462,16 @@ class VectorQuantizer2_jyf(nn.Module):
             
         if return_d: # False
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-        else: # 执行这行
+        else:
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -508,11 +483,7 @@ class VectorQuantizer2_jyf(nn.Module):
 
 
 class VectorQuantizer3(nn.Module):
-    """
-    固定codebook，仅优化量化特征
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -527,12 +498,12 @@ class VectorQuantizer3(nn.Module):
         self.embedding = nn.Embedding(self.n_e, self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -543,8 +514,6 @@ class VectorQuantizer3(nn.Module):
         self.sane_index_shape = sane_index_shape
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -559,8 +528,6 @@ class VectorQuantizer3(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -571,14 +538,7 @@ class VectorQuantizer3(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -587,34 +547,24 @@ class VectorQuantizer3(nn.Module):
         z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
 
-        min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+        min_encoding_indices = torch.argmin(d, dim=1)
+        z_q = self.embedding(min_encoding_indices).view(z.shape)
         perplexity = None
         min_encodings = None
 
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                    torch.mean((z_q - z.detach()) ** 2)
         else: # True
-            # z_q.detach()-z    计算的是重构损失，即原始输入 z 和量化后的嵌入向量 z_q 之间的差异。z_q 使用 detach()获得，在计算这部分损失时，不希望更新 z_q 的梯度，只希望更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  计算的是嵌入损失，即嵌入向量 z_q 和原始输入 z 之间的差异。z 使用 detach()获得，在计算这部分损失时，不希望更新 z 的梯度，只希望更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
             # loss = torch.mean((z_q.detach()-z)**2)
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
                    torch.mean((z_q - z.detach()) ** 2)
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -635,16 +585,12 @@ class VectorQuantizer3(nn.Module):
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -712,11 +658,7 @@ def save_min_encoding_indices(min_encoding_indices: torch.Tensor, save_dir: str,
     print(f"[Saved] Code indices to: {save_path}")
 
 class VectorQuantizer2Pe(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -732,12 +674,12 @@ class VectorQuantizer2Pe(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -755,14 +697,10 @@ class VectorQuantizer2Pe(nn.Module):
             # x:(b, c, h, w)
             B, C, H, W = x.shape
             mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-            # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-            # 创建 NestedTensor
             nested_tensor = NestedTensor(x, mask)
-            # 计算位置编码
 
             pos_encoding = self.position_embedding(nested_tensor)
             # print(pos_encoding.shape)  # [1,256,16,16]
-            # 将位置编码加到输入特征上
             # print(x.shape)
             # exit()
             x_pe = x + pos_encoding
@@ -770,8 +708,6 @@ class VectorQuantizer2Pe(nn.Module):
             return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -786,8 +722,6 @@ class VectorQuantizer2Pe(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -798,15 +732,8 @@ class VectorQuantizer2Pe(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
         
-            ### 以下三句未使用
             assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
             assert rescale_logits==False, "Only for interface compatible with Gumbel"
             assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -816,7 +743,7 @@ class VectorQuantizer2Pe(nn.Module):
             # reshape z -> (batch, height, width, channel) and flatten
             z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
             # print(z.shape)
-            z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+            z_flattened = z.view(-1, self.e_dim)
 
             # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
             # print(z_flattened.shape)
@@ -824,26 +751,19 @@ class VectorQuantizer2Pe(nn.Module):
             # print(torch.sum(self.embedding.weight**2, dim=1).shape)
             # print(torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')).shape)
             # exit()
-            # 计算输入向量和嵌入向量之间的距离
-            # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-            # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
             d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
                 torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
-            min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
+                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
+            min_encoding_indices = torch.argmin(d, dim=1)
             
-            z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            z_q = self.embedding(min_encoding_indices).view(z.shape)
             
             perplexity = None
             min_encodings = None
-            # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
             if not self.legacy:
                 loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                     torch.mean((z_q - z.detach()) ** 2)
-            else: # True 使用旧版的损失计算方式
-                # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-                # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-                # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+            else:
                 #######################################################################
                 # stage-1
                 loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -854,9 +774,6 @@ class VectorQuantizer2Pe(nn.Module):
                 #######################################################################
 
             # preserve gradients
-            # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-            # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-            # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
             z_q = z + (z_q - z).detach()
 
             # reshape back to match original input shape
@@ -873,20 +790,16 @@ class VectorQuantizer2Pe(nn.Module):
                     z_q.shape[0], z_q.shape[2], z_q.shape[3])
             if return_d: # False
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-            else: # 执行这行
+            else:
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -897,11 +810,7 @@ class VectorQuantizer2Pe(nn.Module):
         return z_q
 
 class VectorQuantizer3Pe(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -917,12 +826,12 @@ class VectorQuantizer3Pe(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -940,14 +849,10 @@ class VectorQuantizer3Pe(nn.Module):
             # x:(b, c, h, w)
             B, C, H, W = x.shape
             mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-            # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-            # 创建 NestedTensor
             nested_tensor = NestedTensor(x, mask)
-            # 计算位置编码
 
             pos_encoding = self.position_embedding(nested_tensor)
             # print(pos_encoding.shape)  # [1,256,16,16]
-            # 将位置编码加到输入特征上
             # print(x.shape)
             # exit()
             x_pe = x + pos_encoding
@@ -955,8 +860,6 @@ class VectorQuantizer3Pe(nn.Module):
             return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -971,8 +874,6 @@ class VectorQuantizer3Pe(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -983,15 +884,8 @@ class VectorQuantizer3Pe(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
         
-            ### 以下三句未使用
             assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
             assert rescale_logits==False, "Only for interface compatible with Gumbel"
             assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -1001,7 +895,7 @@ class VectorQuantizer3Pe(nn.Module):
             # reshape z -> (batch, height, width, channel) and flatten
             z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
             # print(z.shape)
-            z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+            z_flattened = z.view(-1, self.e_dim)
 
             # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
             # print(z_flattened.shape)
@@ -1009,26 +903,19 @@ class VectorQuantizer3Pe(nn.Module):
             # print(torch.sum(self.embedding.weight**2, dim=1).shape)
             # print(torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')).shape)
             # exit()
-            # 计算输入向量和嵌入向量之间的距离
-            # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-            # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
             d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
                 torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
-            min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
+                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
+            min_encoding_indices = torch.argmin(d, dim=1)
             
-            z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            z_q = self.embedding(min_encoding_indices).view(z.shape)
             
             perplexity = None
             min_encodings = None
-            # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
             if not self.legacy:
                 loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                     torch.mean((z_q - z.detach()) ** 2)
-            else: # True 使用旧版的损失计算方式
-                # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-                # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-                # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+            else:
                 #######################################################################
                 # stage-1
                 loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1039,9 +926,6 @@ class VectorQuantizer3Pe(nn.Module):
                 #######################################################################
 
             # preserve gradients
-            # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-            # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-            # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
             z_q = z + (z_q - z).detach()
 
             # reshape back to match original input shape
@@ -1058,20 +942,16 @@ class VectorQuantizer3Pe(nn.Module):
                     z_q.shape[0], z_q.shape[2], z_q.shape[3])
             if return_d: # False
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-            else: # 执行这行
+            else:
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -1092,11 +972,7 @@ def DispersiveLoss(quant, Z, latent, lamb, tau):
     return L_diff + lamb * L_disp
 
 class VectorQuantizer2PeDispersiveLoss(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -1112,12 +988,12 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -1150,21 +1026,15 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
 
                 B, C, H, W = x[0].shape
                 mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x[0].device)
-                # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-                # 创建 NestedTensor
                 nested_tensor = NestedTensor(x[0], mask)
-                # 计算位置编码
                 pos_encoding = self.position_embedding(nested_tensor)
                 # print(pos_encoding.shape)  # [1,256,16,16]
                 # exit()
 
-                # # 将stylized latents的位置编码以及content depth map的位置编码、以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
 
-                # # 将stylized latents的位置编码以及content depth map的位置编码加到输入的stylized latents特征上:
                 # x_pe = x[0] + pos_encoding + depth_pos_encodeing
 
-                # 将stylized latents的位置编码以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 x_pe = x[0] + pos_encoding + depth_map_final
                 
                 return x_pe
@@ -1184,10 +1054,7 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
                 # depth_pos_encodeing = self.position_embedding(depth_nested_tensor)
                 B, C, H, W = x[0].shape
                 mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x[0].device)
-                # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-                # 创建 NestedTensor
                 nested_tensor = NestedTensor(x[0], mask)
-                # 计算位置编码
                 pos_encoding = self.position_embedding(nested_tensor)
                 # print(pos_encoding.shape)  # [1,256,16,16]
                 # exit()
@@ -1204,15 +1071,12 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
                 depth_pos_encoding = torch.nn.functional.interpolate(
                     depth_pos_encoding, size=(H, W), mode='bilinear', align_corners=False
                 )
-                # # 将stylized latents的位置编码以及content depth map的位置编码、以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
 
-                # 将stylized latents的位置编码以及content depth map的位置编码加到输入的stylized latents特征上:
                 # print("train!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!train")
                 # alpha = 0.9
                 x_pe = x[0] + pos_encoding + depth_pos_encoding
 
-                # # 将stylized latents的位置编码以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
                 # return position_embedding
                 return x_pe
@@ -1220,14 +1084,10 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
             # x:(b, c, h, w)
             B, C, H, W = x.shape
             mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-            # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-            # 创建 NestedTensor
             nested_tensor = NestedTensor(x, mask)
-            # 计算位置编码
 
             pos_encoding = self.position_embedding(nested_tensor)
             # print(pos_encoding.shape)  # [1,256,16,16]
-            # 将位置编码加到输入特征上
             # print(x.shape)
 
             x_pe = x + pos_encoding
@@ -1235,8 +1095,6 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
             return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1251,8 +1109,6 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1263,34 +1119,24 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
         if isinstance(z, list):
             # z[0]:style image latents
             # z[1]:depth map of style image
             z = self.build_pe_feat(z)
             z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
-            z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+            z_flattened = z.view(-1, self.e_dim)
             d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
                 torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
-            min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
-            z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
+            min_encoding_indices = torch.argmin(d, dim=1)
+            z_q = self.embedding(min_encoding_indices).view(z.shape)
             perplexity = None
             min_encodings = None
-            # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
             if not self.legacy:
                 loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                     torch.mean((z_q - z.detach()) ** 2)
-            else: # True 使用旧版的损失计算方式
-                # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-                # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-                # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+            else:
                 #######################################################################
                 # stage-1
                 loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1301,9 +1147,6 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
                 #######################################################################
 
             # preserve gradients
-            # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-            # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-            # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
             z_q = z + (z_q - z).detach()
 
             # reshape back to match original input shape
@@ -1320,10 +1163,9 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
                     z_q.shape[0], z_q.shape[2], z_q.shape[3])
             if return_d: # False
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-            else: # 执行这行
+            else:
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
         else:
-            ### 以下三句未使用
             assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
             assert rescale_logits==False, "Only for interface compatible with Gumbel"
             assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -1333,7 +1175,7 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
             # reshape z -> (batch, height, width, channel) and flatten
             z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
             # print(z.shape)
-            z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+            z_flattened = z.view(-1, self.e_dim)
 
             # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
             # print(z_flattened.shape)
@@ -1341,26 +1183,19 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
             # print(torch.sum(self.embedding.weight**2, dim=1).shape)
             # print(torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')).shape)
             # exit()
-            # 计算输入向量和嵌入向量之间的距离
-            # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-            # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
             d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
                 torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
-            min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
+                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
+            min_encoding_indices = torch.argmin(d, dim=1)
             
-            z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            z_q = self.embedding(min_encoding_indices).view(z.shape)
             dl_loss = -0.5*disp_loss(torch.flatten(z_q, start_dim=1),tau=0.5)
             perplexity = None
             min_encodings = None
-            # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
             if not self.legacy:
                 loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                     torch.mean((z_q - z.detach()) ** 2)
-            else: # True 使用旧版的损失计算方式
-                # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-                # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-                # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+            else:
                 #######################################################################
                 # stage-1
                 loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1371,9 +1206,6 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
                 #######################################################################
 
             # preserve gradients
-            # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-            # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-            # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
             z_q = z + (z_q - z).detach()
 
             # reshape back to match original input shape
@@ -1396,20 +1228,16 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
 
             if return_d: # False
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-            else: # 执行这行
+            else:
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -1420,11 +1248,7 @@ class VectorQuantizer2PeDispersiveLoss(nn.Module):
         return z_q
 
 class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -1440,12 +1264,12 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -1463,14 +1287,10 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
         # x:(b, c, h, w)
         B, C, H, W = x.shape
         mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-        # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-        # 创建 NestedTensor
         nested_tensor = NestedTensor(x, mask)
-        # 计算位置编码
 
         pos_encoding = self.position_embedding(nested_tensor)
         # print(pos_encoding.shape)  # [1,256,16,16]
-        # 将位置编码加到输入特征上
         # print(x.shape)
 
         x_pe = x + pos_encoding
@@ -1478,8 +1298,6 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
         return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1494,8 +1312,6 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1506,14 +1322,7 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-            ### 以下三句未使用
             assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
             assert rescale_logits==False, "Only for interface compatible with Gumbel"
             assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -1523,7 +1332,7 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
             # reshape z -> (batch, height, width, channel) and flatten
             z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
             # print(z.shape)
-            z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+            z_flattened = z.view(-1, self.e_dim)
 
             # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
             # print(z_flattened.shape)
@@ -1531,26 +1340,19 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
             # print(torch.sum(self.embedding.weight**2, dim=1).shape)
             # print(torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')).shape)
             # exit()
-            # 计算输入向量和嵌入向量之间的距离
-            # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-            # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
             d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
                 torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
-            min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
+                torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
+            min_encoding_indices = torch.argmin(d, dim=1)
             
-            z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            z_q = self.embedding(min_encoding_indices).view(z.shape)
             dl_loss = 0.5*disp_loss(self.embedding.weight, tau=0.5)
             perplexity = None
             min_encodings = None
-            # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
             if not self.legacy:
                 loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                     torch.mean((z_q - z.detach()) ** 2)
-            else: # True 使用旧版的损失计算方式
-                # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-                # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-                # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+            else:
                 #######################################################################
                 # stage-1
                 loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1561,9 +1363,6 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
                 #######################################################################
 
             # preserve gradients
-            # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-            # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-            # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
             z_q = z + (z_q - z).detach()
 
             # reshape back to match original input shape
@@ -1586,20 +1385,16 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
 
             if return_d: # False
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-            else: # 执行这行
+            else:
                 return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -1612,11 +1407,7 @@ class VectorQuantizer2PeDispersiveLossTwo(nn.Module):
 
 
 class VectorQuantizerDownSample8(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -1632,12 +1423,12 @@ class VectorQuantizerDownSample8(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -1656,19 +1447,13 @@ class VectorQuantizerDownSample8(nn.Module):
         # x:(b, c, h, w)
         B, C, H, W = x.shape
         mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-        # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-        # 创建 NestedTensor
         nested_tensor = NestedTensor(x, mask)
-        # 计算位置编码
         pos_encoding = self.position_embedding(nested_tensor)
-        # 将位置编码加到输入特征上
         x_pe = x + pos_encoding
         # return position_embedding
         return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1683,8 +1468,6 @@ class VectorQuantizerDownSample8(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1695,14 +1478,7 @@ class VectorQuantizerDownSample8(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -1712,33 +1488,26 @@ class VectorQuantizerDownSample8(nn.Module):
         # print("****************vqgan.VectorQuantizer2Pe!!!!!!!!!!!!!!!!!!!!!!!")
         # reshape z -> (batch, height, width, channel) and flatten
         z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
-        z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+        z_flattened = z.view(-1, self.e_dim)
         # print(z_flattened.shape) # [384,64]
         # print(self.embedding.weight.shape) # [1024,64]
 
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
         # print(d.shape) # [384,1024]
-        min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
+        min_encoding_indices = torch.argmin(d, dim=1)
         print(min_encoding_indices)
-        z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+        z_q = self.embedding(min_encoding_indices).view(z.shape)
         # print(z_q.shape) # [6, 8, 8, 64]
         perplexity = None
         min_encodings = None
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                 torch.mean((z_q - z.detach()) ** 2)
-        else: # True 使用旧版的损失计算方式
-            # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+        else:
             #######################################################################
             # stage-1
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1749,9 +1518,6 @@ class VectorQuantizerDownSample8(nn.Module):
             #######################################################################
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -1768,20 +1534,16 @@ class VectorQuantizerDownSample8(nn.Module):
                 z_q.shape[0], z_q.shape[2], z_q.shape[3])
         if return_d: # False
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-        else: # 执行这行
+        else:
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -1792,11 +1554,7 @@ class VectorQuantizerDownSample8(nn.Module):
         return z_q
 
 class VectorQuantizerResidual(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -1812,12 +1570,12 @@ class VectorQuantizerResidual(nn.Module):
         # self.embedding_style = nn.Embedding(self.e_dim,self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -1836,19 +1594,13 @@ class VectorQuantizerResidual(nn.Module):
         # x:(b, c, h, w)
         B, C, H, W = x.shape
         mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-        # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-        # 创建 NestedTensor
         nested_tensor = NestedTensor(x, mask)
-        # 计算位置编码
         pos_encoding = self.position_embedding(nested_tensor)
-        # 将位置编码加到输入特征上
         x_pe = x + pos_encoding
         # return position_embedding
         return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1863,8 +1615,6 @@ class VectorQuantizerResidual(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -1875,14 +1625,7 @@ class VectorQuantizerResidual(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -1892,32 +1635,25 @@ class VectorQuantizerResidual(nn.Module):
         # print("****************vqgan.VectorQuantizer2Pe!!!!!!!!!!!!!!!!!!!!!!!")
         # reshape z -> (batch, height, width, channel) and flatten
         z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
-        z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+        z_flattened = z.view(-1, self.e_dim)
         # print(z_flattened.shape) # [384,64]
         # print(self.embedding.weight.shape) # [1024,64]
 
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
         # print(d.shape) # [384,1024]
-        min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+        min_encoding_indices = torch.argmin(d, dim=1)
+        z_q = self.embedding(min_encoding_indices).view(z.shape)
         # print(z_q.shape) # [6, 8, 8, 64]
         perplexity = None
         min_encodings = None
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                 torch.mean((z_q - z.detach()) ** 2)
-        else: # True 使用旧版的损失计算方式
-            # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+        else:
             #######################################################################
             # stage-1
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -1928,9 +1664,6 @@ class VectorQuantizerResidual(nn.Module):
             #######################################################################
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -1947,20 +1680,16 @@ class VectorQuantizerResidual(nn.Module):
                 z_q.shape[0], z_q.shape[2], z_q.shape[3])
         if return_d: # False
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-        else: # 执行这行
+        else:
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:
@@ -1971,11 +1700,7 @@ class VectorQuantizerResidual(nn.Module):
         return z_q
 
 class VectorQuantizerCascade(nn.Module):
-    """
-    特征 + PE -> vq
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -1991,18 +1716,17 @@ class VectorQuantizerCascade(nn.Module):
         self.embedding_mid = nn.Embedding(self.n_e // 2, self.e_dim)
         self.embedding_small = nn.Embedding(self.n_e // 4, self.e_dim)
 
-        # self.embedding_large.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)  # 摒弃传统的初始化方法，使用下面GPT推荐的初始化方法：
         with torch.no_grad():
             init.xavier_uniform_(self.embedding_large.weight)
             init.xavier_uniform_(self.embedding_mid.weight)
             init.xavier_uniform_(self.embedding_small.weight)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -2035,21 +1759,15 @@ class VectorQuantizerCascade(nn.Module):
 
                 B, C, H, W = x[0].shape
                 mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x[0].device)
-                # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-                # 创建 NestedTensor
                 nested_tensor = NestedTensor(x[0], mask)
-                # 计算位置编码
                 pos_encoding = self.position_embedding(nested_tensor)
                 # print(pos_encoding.shape)  # [1,256,16,16]
                 # exit()
 
-                # # 将stylized latents的位置编码以及content depth map的位置编码、以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
 
-                # # 将stylized latents的位置编码以及content depth map的位置编码加到输入的stylized latents特征上:
                 # x_pe = x[0] + pos_encoding + depth_pos_encodeing
 
-                # 将stylized latents的位置编码以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 x_pe = x[0] + pos_encoding + depth_map_final
                 
                 return x_pe
@@ -2069,10 +1787,7 @@ class VectorQuantizerCascade(nn.Module):
                 # depth_pos_encodeing = self.position_embedding(depth_nested_tensor)
                 B, C, H, W = x[0].shape
                 mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x[0].device)
-                # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-                # 创建 NestedTensor
                 nested_tensor = NestedTensor(x[0], mask)
-                # 计算位置编码
                 pos_encoding = self.position_embedding(nested_tensor)
                 # print(pos_encoding.shape)  # [1,256,16,16]
                 # exit()
@@ -2089,15 +1804,12 @@ class VectorQuantizerCascade(nn.Module):
                 depth_pos_encoding = torch.nn.functional.interpolate(
                     depth_pos_encoding, size=(H, W), mode='bilinear', align_corners=False
                 )
-                # # 将stylized latents的位置编码以及content depth map的位置编码、以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
 
-                # 将stylized latents的位置编码以及content depth map的位置编码加到输入的stylized latents特征上:
                 # print("train!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!train")
                 # alpha = 0.9
                 x_pe = x[0] + pos_encoding + depth_pos_encoding
 
-                # # 将stylized latents的位置编码以及content depth map最大池化后的特征，加到输入的stylized latents特征上
                 # x_pe = x[0] + pos_encoding + depth_map_final + depth_pos_encodeing
                 # return position_embedding
                 return x_pe
@@ -2105,21 +1817,15 @@ class VectorQuantizerCascade(nn.Module):
             # x:(b, c, h, w)
             B, C, H, W = x.shape
             mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-            # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-            # 创建 NestedTensor
             nested_tensor = NestedTensor(x, mask)
-            # 计算位置编码
             pos_encoding = self.position_embedding(nested_tensor)
             # print(pos_encoding.shape)  # [1,256,16,16]
             # exit()
-            # 将位置编码加到输入特征上
             x_pe = x + pos_encoding
             # return position_embedding
             return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -2134,8 +1840,6 @@ class VectorQuantizerCascade(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -2146,14 +1850,7 @@ class VectorQuantizerCascade(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -2161,41 +1858,34 @@ class VectorQuantizerCascade(nn.Module):
         # print("****************vqgan.VectorQuantizer2Pe!!!!!!!!!!!!!!!!!!!!!!!")
         # reshape z -> (batch, height, width, channel) and flatten
         z = rearrange(z, 'b c h w -> b h w c').contiguous() # (b, c, h, w) -> (b, h, w, c)
-        z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)  fyj:每一列是一个通道
+        z_flattened = z.view(-1, self.e_dim)
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d_l = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding_large.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_large.weight, 'n d -> d n')) # self.embedding_large.weight 即 codebook
-        min_encoding_indices_l = torch.argmin(d_l, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q_l = self.embedding_large(min_encoding_indices_l).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_large.weight, 'n d -> d n'))
+        min_encoding_indices_l = torch.argmin(d_l, dim=1)
+        z_q_l = self.embedding_large(min_encoding_indices_l).view(z.shape)
         
         d_m = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding_mid.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_mid.weight, 'n d -> d n')) # self.embedding_large.weight 即 codebook
-        min_encoding_indices_m = torch.argmin(d_m, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q_m = self.embedding_mid(min_encoding_indices_m).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_mid.weight, 'n d -> d n'))
+        min_encoding_indices_m = torch.argmin(d_m, dim=1)
+        z_q_m = self.embedding_mid(min_encoding_indices_m).view(z.shape)
         
         d_s = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding_small.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_small.weight, 'n d -> d n')) # self.embedding_large.weight 即 codebook
-        min_encoding_indices_s = torch.argmin(d_s, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q_s = self.embedding_small(min_encoding_indices_s).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding_small.weight, 'n d -> d n'))
+        min_encoding_indices_s = torch.argmin(d_s, dim=1)
+        z_q_s = self.embedding_small(min_encoding_indices_s).view(z.shape)
         z_q = (z_q_l+z_q_m+z_q_s) / 3
         
         perplexity = None
         min_encodings = None
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                 torch.mean((z_q - z.detach()) ** 2)
-        else: # True 使用旧版的损失计算方式
-            # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+        else:
             #######################################################################
             # stage-1
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -2206,9 +1896,6 @@ class VectorQuantizerCascade(nn.Module):
             #######################################################################
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -2225,20 +1912,16 @@ class VectorQuantizerCascade(nn.Module):
                 z_q.shape[0], z_q.shape[2], z_q.shape[3])
         if return_d: # False
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
-        else: # 执行这行
+        else:
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices_l)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding_large(indices)
 
         if shape is not None:
@@ -2249,11 +1932,7 @@ class VectorQuantizerCascade(nn.Module):
         return z_q
 
 class VectorQuantizer2PeRBF(nn.Module):
-    """
-    特征 + PE -> vq(RBF)
-    Improved version over VectorQuantizer, can be used as a drop-in replacement. Mostly
-    avoids costly matrix multiplications and allows for post-hoc remapping of indices.
-    """
+    pass
     # NOTE: due to a bug the beta term was applied to the wrong term. for
     # backwards compatibility we use the buggy version by default, but you can
     # specify legacy=False to fix it.
@@ -2268,12 +1947,12 @@ class VectorQuantizer2PeRBF(nn.Module):
         self.embedding = nn.Embedding(self.n_e, self.e_dim)
         self.embedding.weight.data.uniform_(-1.0 / self.n_e, 1.0 / self.n_e)
 
-        self.remap = remap # path to .npy file with the indices to use # 重新映射的索引
+        self.remap = remap
         if self.remap is not None:
             self.register_buffer("used", torch.tensor(np.load(self.remap)))
-            self.re_embed = self.used.shape[0] # 重新映射后的索引数量，由提供的remap形状决定
+            self.re_embed = self.used.shape[0]
             self.unknown_index = unknown_index # "random" or "extra" or integer
-            if self.unknown_index == "extra": # 添加一个额外的索引来处理未知的索引
+            if self.unknown_index == "extra":
                 self.unknown_index = self.re_embed
                 self.re_embed = self.re_embed+1
             print(f"Remapping {self.n_e} indices to {self.re_embed} indices. "
@@ -2291,19 +1970,13 @@ class VectorQuantizer2PeRBF(nn.Module):
         # x:(b, c, h, w)
         B, C, H, W = x.shape
         mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-        # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-        # 创建 NestedTensor
         nested_tensor = NestedTensor(x, mask)
-        # 计算位置编码
         pos_encoding = self.position_embedding(nested_tensor)
-        # 将位置编码加到输入特征上
         x_pe = x + pos_encoding
         # return position_embedding
         return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -2318,8 +1991,6 @@ class VectorQuantizer2PeRBF(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -2330,14 +2001,7 @@ class VectorQuantizer2PeRBF(nn.Module):
         return back.reshape(ishape)
 
     def forward(self, z, temp=None, rescale_logits=False, return_logits=False, return_d=False):
-        # 将输入的连续向量z重新排列并展平
-        # 计算这些向量与嵌入向量的距离
-        # 找到距离最小的嵌入向量的索引
-        # 使用这些索引从嵌入向量中获取离散的向量z_q
-        # 计算连续向量z与离散向量z_q之间的损失
-        # 返回离散的向量z_q，损失，以及一些其他的信息
 
-        ### 以下三句未使用
         assert temp is None or temp==1.0, "Only for interface compatible with Gumbel"
         assert rescale_logits==False, "Only for interface compatible with Gumbel"
         assert return_logits==False, "Only for interface compatible with Gumbel"
@@ -2349,15 +2013,10 @@ class VectorQuantizer2PeRBF(nn.Module):
         z_flattened = z.view(-1, self.e_dim) # (b*h*w, c)
         # distances from z to embeddings e_j (z - e)^2 = z^2 + e^2 - 2 e * z
 
-        # 计算输入向量和嵌入向量之间的距离  欧式距离 / RBF核相似度
-        # (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024) # keepdim 参数决定了是否保留这个维度
-        # 广播 (b*h*w, 1024)-2*(b*h*w, 256)*(256, 1024) 即 d (b*h*w, 1024)
         d = torch.sum(z_flattened ** 2, dim=1, keepdim=True) + \
             torch.sum(self.embedding.weight**2, dim=1) - 2 * \
-            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n')) # self.embedding.weight 即 codebook
+            torch.einsum('bd,dn->bn', z_flattened, rearrange(self.embedding.weight, 'n d -> d n'))
 
-        ###### TODO 使用 RBF 核代替欧氏距离 (b*h*w, 1)+(1024,)-2*(b*h*w, 256)*(256, 1024)
-        # 计算 高斯核相似度 K(x, y) = exp(-||x - y||^2 / (2 * sigma^2)) = exp(-dist / (2 * sigma^2))
         # sigma = 1.0
         # d = torch.exp(- d / (2 * (sigma ** 2)))
 
@@ -2372,19 +2031,15 @@ class VectorQuantizer2PeRBF(nn.Module):
         gamma = 0.01
         d = torch.exp(- d / gamma)
 
-        min_encoding_indices = torch.argmin(d, dim=1) # 找到距离最小的嵌入向量的索引
-        z_q = self.embedding(min_encoding_indices).view(z.shape) # (b, h, w, c) 使用找到的索引从嵌入层中获取对应的嵌入向量，然后将其形状改为与输入 z 相同
+        min_encoding_indices = torch.argmin(d, dim=1)
+        z_q = self.embedding(min_encoding_indices).view(z.shape)
         perplexity = None
         min_encodings = None
 
-        # compute loss for embedding # 重构损失，即离散向量zq和连续向量 z 之间的差的平方的均值。这个损失用于训练模型，使得 zq能更好地近似 z
         if not self.legacy:
             loss = self.beta * torch.mean((z_q.detach()-z)**2) + \
                    torch.mean((z_q - z.detach()) ** 2)
-        else: # True 使用旧版的损失计算方式
-            # z_q.detach()-z    不更新 z_q 的梯度，只更新 z 的梯度。促使z接近codebook中的条目
-            # z_q - z.detach()  不更新 z 的梯度，只更新 z_q 的梯度。优化codebook
-            # 允许在不改变嵌入向量的情况下优化原始输入，同时在不改变原始输入的情况下优化嵌入向量
+        else:
             #######################################################################
             # stage-1
             loss = torch.mean((z_q.detach()-z)**2) + self.beta * \
@@ -2395,9 +2050,6 @@ class VectorQuantizer2PeRBF(nn.Module):
             #######################################################################
 
         # preserve gradients
-        # 实现了直通（straight-through）梯度估计，使得在反向传播时，梯度可以直接通过 zq 传递到 z
-        # 前向传播 得到的z_q 是 [z 和 (z_q - z).detach()的和] 即 z_q
-        # 反向传播 (z_q - z).detach()不计算梯度，因此梯度只通过z传播
         z_q = z + (z_q - z).detach()
 
         # reshape back to match original input shape
@@ -2414,20 +2066,16 @@ class VectorQuantizer2PeRBF(nn.Module):
             
         if return_d: # False
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices), d
-        else: # 执行这行
+        else:
             return z_q, loss, (perplexity, min_encodings, min_encoding_indices)
 
     def get_codebook_entry(self, indices, shape):
-        # 根据输入的索引，从嵌入向量中获取对应的离散向量
-        # 如果设置了重新映射索引，首先会将输入的索引反向映射回所有的索引，然后使用这些索引从嵌入向量中获取离散的向量
-        # indices 需要查询的嵌入向量的索引; shape 原始输入数据的形状
         # shape specifying (batch, height, width, channel)
         if self.remap is not None:
             indices = indices.reshape(shape[0],-1) # add batch axis
             indices = self.unmap_to_all(indices)
             indices = indices.reshape(-1) # flatten again
 
-        # get quantized latent vectors # 从嵌入层中获取对应的嵌入向量 z_q
         z_q = self.embedding(indices)
 
         if shape is not None:

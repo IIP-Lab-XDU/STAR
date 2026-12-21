@@ -261,7 +261,7 @@ class VQLPIPSWithDiscriminator_fyj(nn.Module):
 
 
 class VQLPIPSWithDiscriminator_attr(nn.Module):
-    """ 待测试 不一定可用 single attribute VQGAN stage1 """
+    pass
     def __init__(self, disc_start, codebook_weight=1.0, pixelloss_weight=1.0,
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  perceptual_weight=1.0, use_actnorm=False, disc_conditional=False,
@@ -295,7 +295,7 @@ class VQLPIPSWithDiscriminator_attr(nn.Module):
         self.attribute_loss = torch.nn.BCEWithLogitsLoss()
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 基于 nll_loss(rec_loss) 和 g_loss 计算鉴别器损失的adaptive_weight """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -310,8 +310,8 @@ class VQLPIPSWithDiscriminator_attr(nn.Module):
 
     def forward(self, codebook_loss, inputs, reconstructions, f_t, f_p, attr, labels, optimizer_idx,
                 global_step, last_layer=None, cond=None, split="train"):
-        rec_loss = torch.abs(inputs.contiguous() - reconstructions.contiguous()) ### 内容重建损失
-        if self.perceptual_weight > 0: ### 感知损失lpips
+        rec_loss = torch.abs(inputs.contiguous() - reconstructions.contiguous())
+        if self.perceptual_weight > 0:
             p_loss = self.perceptual_loss(inputs.contiguous(), reconstructions.contiguous())
             rec_loss = rec_loss + self.perceptual_weight * p_loss
         else:
@@ -333,7 +333,6 @@ class VQLPIPSWithDiscriminator_attr(nn.Module):
 
         # now the GAN part
         if optimizer_idx == 0:
-            # generator update 更新生成器参数
             if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(reconstructions.contiguous())
@@ -371,7 +370,6 @@ class VQLPIPSWithDiscriminator_attr(nn.Module):
             return loss, log
 
         if optimizer_idx == 1:
-            # second pass for discriminator update 更新判别器参数
             if cond is None:
                 logits_real = self.discriminator(inputs.contiguous().detach())
                 logits_fake = self.discriminator(reconstructions.contiguous().detach())
@@ -389,7 +387,7 @@ class VQLPIPSWithDiscriminator_attr(nn.Module):
             return d_loss, log
 
 class VQLPIPS_img(nn.Module):
-    """ img级别loss """
+    pass
     """ perceptual loss + discriminator loss """
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
@@ -425,8 +423,8 @@ class VQLPIPS_img(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
-        """ 本class不使用 """
+        pass
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -440,7 +438,7 @@ class VQLPIPS_img(nn.Module):
         return d_weight
 
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -471,7 +469,6 @@ class VQLPIPS_img(nn.Module):
         
         # style_loss = self.calc_style_loss(reconstructions, ref
 
-        ### 感知损失
         if self.perceptual_weight > 0:
             p_loss = self.perceptual_loss(inputs.contiguous(), reconstructions.contiguous())
             # rec_loss = rec_loss + self.perceptual_weight * p_loss
@@ -494,12 +491,11 @@ class VQLPIPS_img(nn.Module):
             else:
                 assert self.disc_conditional
                 logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))
-            g_loss = -torch.mean(logits_fake) # 生成器损失，尝试最大化鉴别器对假数据的判别分数
+            g_loss = -torch.mean(logits_fake)
             
             d_weight = torch.tensor(self.discriminator_weight) 
             disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)
 
-            ### codebook损失
             aeloss = self.codebook_weight * codebook_loss.mean()
             
             loss = perceptual_loss + aeloss + d_weight * disc_factor * g_loss 
@@ -566,7 +562,7 @@ class VQLPIPS_img(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -580,7 +576,7 @@ class VQLPIPS_img(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)

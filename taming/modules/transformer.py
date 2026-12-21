@@ -1,4 +1,4 @@
-""" transformer映射模块 """
+pass
 
 import math
 import numpy as np
@@ -34,7 +34,7 @@ class TransformerSALayer(nn.Module):
 
         self.activation = _get_activation_fn(activation)
 
-    def with_pos_embed(self, tensor, pos: Optional[Tensor]): # 将位置嵌入添加到给定的张量
+    def with_pos_embed(self, tensor, pos: Optional[Tensor]):
         return tensor if pos is None else tensor + pos
 
     def forward(self, tgt,
@@ -42,14 +42,12 @@ class TransformerSALayer(nn.Module):
                 tgt_key_padding_mask: Optional[Tensor] = None,
                 query_pos: Optional[Tensor] = None):
         
-        # self attention:层归一化 + 多头自注意力 + 残差连接
         tgt2 = self.norm1(tgt)
-        q = k = self.with_pos_embed(tgt2, query_pos) # 添加位置嵌入，生成qk
+        q = k = self.with_pos_embed(tgt2, query_pos)
         tgt2 = self.self_attn(q, k, value=tgt2, attn_mask=tgt_mask,
                               key_padding_mask=tgt_key_padding_mask)[0]
         tgt = tgt + self.dropout1(tgt2)
 
-        # ffn：层归一化 + MLP + 残差连接
         tgt2 = self.norm2(tgt)
         tgt2 = self.linear2(self.dropout(self.activation(self.linear1(tgt2))))
         tgt = tgt + self.dropout2(tgt2)
@@ -71,14 +69,13 @@ class TransformerModel(nn.Module):
         self.n_layers = n_layers
         self.codebook_size = codebook_size
 
-        self.position_emb = nn.Parameter(torch.zeros(latent_size, self.dim_embd)) # 位置嵌入 (latent_size, dim_embd)
-        self.feat_emb = nn.Linear(256, self.dim_embd) # 特征嵌入
+        self.position_emb = nn.Parameter(torch.zeros(latent_size, self.dim_embd))
+        self.feat_emb = nn.Linear(256, self.dim_embd)
 
         # transformer
         self.ft_layers = nn.Sequential(*[TransformerSALayer(embed_dim=dim_embd, nhead=n_head, dim_mlp=self.dim_mlp, dropout=0.0) 
                                     for _ in range(self.n_layers)]) # embed_dim=256, n_head=8, self.dim_mlp = dim_embd*2 = 256*2, n_layers=3, codebook_size=1024, latent_size=25
 
-        # # logits_predict head # 用于预测 logits 的线性层
         # self.idx_pred_layer = nn.Sequential(
         #     nn.LayerNorm(dim_embd),
         #     nn.Linear(dim_embd, codebook_size, bias=False))
@@ -87,12 +84,8 @@ class TransformerModel(nn.Module):
         #                                 remap=remap, sane_index_shape=sane_index_shape)
     
     def _init_weights(self, module):
-        """ 初始化网络的权重 """
-        """
-            nn.Linear：这是全连接层，也被称为线性层。权重被初始化为均值为0，标准差为0.02的正态分布。如果这个层有偏置，那么偏置被初始化为0。
-            nn.Embedding：这是嵌入层。权重被初始化为均值为0，标准差为0.02的正态分布。
-            nn.LayerNorm：这是层归一化（Layer Normalization）层。权重被初始化为1，偏置被初始化为0。
-        """
+        pass
+        pass
         # if isinstance(module, (nn.Linear, nn.Embedding)):
         if isinstance(module, (nn.Linear)):
             module.weight.data.normal_(mean=0.0, std=0.02)
@@ -143,8 +136,6 @@ class TransformerModel(nn.Module):
         # quant_feat = x + (quant_feat - x).detach()
 
         # # compute loss for embedding
-        # # z_q.detach()-z    计算的是重构损失，即原始输入 z 和量化后的嵌入向量 z_q 之间的差异
-        # # z_q 使用 detach()获得，在计算这部分损失时，不希望更新 z_q 的梯度，只希望更新 z 的梯度。促使z接近codebook中的条目
         # loss = torch.mean((quant_feat.detach()-x)**2)
 
         # return quant_feat, loss # (b, c, h, w)
@@ -169,8 +160,8 @@ class TransformerModel2(nn.Module):
         self.n_layers = n_layers
         self.codebook_size = codebook_size
 
-        self.position_emb = nn.Parameter(torch.zeros(latent_size, self.dim_embd)) # 位置嵌入 (latent_size, b, dim_embd)
-        self.feat_emb = nn.Linear(256*2, self.dim_embd) # 特征嵌入
+        self.position_emb = nn.Parameter(torch.zeros(latent_size, self.dim_embd))
+        self.feat_emb = nn.Linear(256*2, self.dim_embd)
 
         # transformer
         self.ft_layers = nn.Sequential(*[TransformerSALayer(embed_dim=dim_embd, nhead=n_head, dim_mlp=self.dim_mlp, dropout=0.0) 

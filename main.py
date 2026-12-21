@@ -173,6 +173,7 @@ def get_parser(**parser_kwargs):
     #     help="find specific style best lora ckpt",
     # )
     
+    parser.add_argument("--style_weights", type=str)
     return parser
 
 
@@ -296,7 +297,6 @@ class LoRACallback(Callback):
         if hasattr(pl_module, 'use_lora') and pl_module.use_lora:
             current_epoch = trainer.current_epoch
             if (current_epoch + 1) % self.save_every_n_epochs == 0:
-                # 保存LoRA权重
                 save_path = os.path.join(self.save_dir, f"{self.style_id}", f"{self.style_id}_epoch_{current_epoch+1}.pth")
                 
                 pl_module.save_style_lora(save_path)
@@ -373,7 +373,6 @@ class ImageLogger(Callback):
             if is_train:
                 pl_module.eval()
 
-            # 这里调用了vqgan的log_images   报错了
             with torch.no_grad():
                 images = pl_module.log_images(batch, split=split, pl_module=pl_module)
                 
@@ -488,9 +487,20 @@ if __name__ == "__main__":
         lightning_config.trainer = trainer_config
 
         # model
+        from style_export import SIZE, install, read_weights
+        is_star = config.model.target in ("taming.STAR.STAR.STAR", "taming.STAR.STAR.STAR_wo_PE")
+        if is_star and not opt.train:
+            if not opt.style_weights or opt.resume or getattr(opt, "resume_from_checkpoint", None):
+                raise ValueError("Use --style_weights with an exported style and no resume option")
+            params = config.model.params
+            if params.get("freeze_decoder") or params.get("remap") or not params.get("use_quantize", True):
+                raise ValueError("Expected standard STAR quantization without remapping")
+            params.ckpt_path = None
+            params.n_embed = SIZE
+            for split in ("train", "validation"):
+                config.data.params.pop(split, None)
         model = instantiate_from_config(config.model)
         
-        # 如果启用LoRA，设置LoRA相关参数
         if opt.use_lora:
             if hasattr(model, 'use_lora'):
                 model.use_lora = True
@@ -499,7 +509,6 @@ if __name__ == "__main__":
                 model.style_id = opt.style_id
                 
                 from taming.modules.lora import add_lora_to_model
-                # 为编码器和解码器添加LoRA，并在模块名中包含风格ID
                 model.encoder = add_lora_to_model(
                     model.encoder,
                     target_modules=['conv1', 'conv2'],
@@ -525,28 +534,21 @@ if __name__ == "__main__":
                     )
 
 
-                # 如果使用扩展风格，那么冻结模型除了lora层之外的所有层，并且对codebook扩展一倍
                 if opt.expand_style and opt.train:
-                    #### 不扩展codebook，只用lora+vqgan，并且不要PE
-                    # 保存原有的embedding权重
                     original_weight = model.quantize.embedding.weight.data.clone()
                     original_size = model.quantize.embedding.num_embeddings
                     
-                    # 创建新的embedding层（原有数量 + 512）
                     model.quantize.embedding = torch.nn.Embedding(
                         model.quantize.embedding.num_embeddings + 1024,
                         model.quantize.embedding.embedding_dim
                     )
                     # print(model.quantize_coarse.embedding.weights.shape)
                     # exit()
-                    # 将原有权重复制到新embedding的前面部分
                     with torch.no_grad():
                         model.quantize.embedding.weight.data[:original_size] = original_weight
 
                     # 
-                    # 将encoder和decoder中除了lora部分，全部冻结
                     for name, param in model.named_parameters():
-                        # 只训练LoRA相关参数和新增的embedding参数
                         if ('encoder' in name or 'decoder' in name) and 'lora' not in name and 'conv_out' not in name:
                             param.requires_grad = False
                         # if 'CSAttn' in name or 'cross_attention' in name:
@@ -558,23 +560,20 @@ if __name__ == "__main__":
                         #     param.requires_grad = False
 
                     # exit()
-                    # 冻结原有的embedding参数，只训练新增的部分
                     def freeze_original_embeddings():
                         def set_embedding_grad(embedding, original_size):
-                            # 原有部分不需要梯度
                             embedding.weight.register_hook(
                                 lambda grad: torch.cat([
-                                    torch.zeros_like(grad[:original_size]),  # 原有部分梯度置零
-                                    grad[original_size:]  # 新增部分保持梯度
+                                    torch.zeros_like(grad[:original_size]),
+                                    grad[original_size:]
                                 ])
                             )
                         
                         set_embedding_grad(model.quantize.embedding, original_size)
                     
-                    # # 调用冻结函数
                     freeze_original_embeddings()
  
-                if not opt.train:
+                if not opt.train and not is_star:
                     
                     lora_path = os.path.join(opt.lora_save_dir, opt.style_id)
                     with open(opt.base[0], 'r', encoding='utf-8') as file:
@@ -603,6 +602,9 @@ if __name__ == "__main__":
                 print(f"LoRA enabled with rank={opt.lora_rank}, alpha={opt.lora_alpha}, style_id='{opt.style_id}'")
             else:
                 print("Warning: Model does not support LoRA. Please use VQModel_f16_32_e256_256 or similar LoRA-enabled model.")
+
+        if is_star and not opt.train:
+            install(model, read_weights(opt.style_weights), opt.style_id)
 
         trainer_kwargs = dict()
         default_logger_cfgs = {
@@ -698,13 +700,12 @@ if __name__ == "__main__":
     # #                 "monitor": "val/loss",
     #                 "save_top_k": 3,
 
-                    "every_n_epochs": 1,  # 每过多少epoch保存一次
+                    "every_n_epochs": 1,
                     "save_top_k": -1,
                 }
             },
         }
         
-        # 如果启用LoRA，添加LoRA回调
         if opt.use_lora:
             lora_save_dir = opt.lora_save_dir
             os.makedirs(lora_save_dir, exist_ok=True)
@@ -767,7 +768,7 @@ if __name__ == "__main__":
             try:
                 begin_train_time = time.time()
                 trainer.fit(model, data)
-                end_train_time = time.time() # 记录结束时间
+                end_train_time = time.time()
                 if opt.use_lora and hasattr(model, 'use_lora') and model.use_lora:
                     final_lora_save_dir = os.path.join(logdir, opt.lora_save_dir, opt.style_id)
                     os.makedirs(final_lora_save_dir, exist_ok=True)
@@ -782,7 +783,16 @@ if __name__ == "__main__":
                 raise
 
         if not opt.no_test and not trainer.interrupted:
-            device = "cuda:1"
+            if is_star and opt.train:
+                if not (opt.use_lora and opt.expand_style and hasattr(model, "use_lora")):
+                    raise ValueError("No new style block to test. Use --no-test True for base training.")
+                q = model.quantize
+                if q.remap is not None or len(q.embedding.weight) != original_size + SIZE:
+                    raise ValueError("Unexpected expanded codebook")
+                q.embedding = torch.nn.Embedding.from_pretrained(
+                    q.embedding.weight[original_size:].detach().clone(), freeze=True)
+                q.n_e = q.re_embed = SIZE
+            device = "cpu" if cpu else "cuda:" + str(trainer_config["gpus"]).split(",")[0] if isinstance(trainer_config["gpus"], str) else "cuda:0"
 
             model = model.to(device)
             model.eval()

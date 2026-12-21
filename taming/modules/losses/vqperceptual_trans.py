@@ -99,7 +99,7 @@ class VQLPIPS_Ref(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -113,7 +113,7 @@ class VQLPIPS_Ref(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -212,7 +212,7 @@ class VQLPIPS_Ref(nn.Module):
             return d_loss, log
 
 class VQLPIPS_woRef(nn.Module):
-    """ woref feat级 """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight=10.0,
@@ -221,7 +221,7 @@ class VQLPIPS_woRef(nn.Module):
         super().__init__()
         assert disc_loss in ["hinge", "vanilla"]
         self.codebook1_weight = codebook1_weight # 10.0
-        self.codebook2_weight = codebook2_weight # 1.0 实际没有使用到
+        self.codebook2_weight = codebook2_weight
         self.reverse_weight = reverse_weight
         self.style_weight = style_weight
 
@@ -244,7 +244,7 @@ class VQLPIPS_woRef(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -258,7 +258,7 @@ class VQLPIPS_woRef(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -363,7 +363,7 @@ class VQLPIPS_woRef(nn.Module):
 
 
 class VQLPIPS_woRef_cliploss(nn.Module):
-    """ woref feat级 + cliploss """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight=10.0,
@@ -402,7 +402,7 @@ class VQLPIPS_woRef_cliploss(nn.Module):
         self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -416,7 +416,7 @@ class VQLPIPS_woRef_cliploss(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -441,17 +441,12 @@ class VQLPIPS_woRef_cliploss(nn.Module):
 
     def clip_loss(self, fake_images, real_images):
         
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -543,7 +538,7 @@ class VQLPIPS_woRef_cliploss(nn.Module):
             return d_loss, log
 
 class VQLPIPS_woRef_styleloss(nn.Module):
-    """ woref feat级 + styleloss """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight=1.0, #style_weight=10.0,
@@ -581,7 +576,7 @@ class VQLPIPS_woRef_styleloss(nn.Module):
         # self.clip_model, _ = clip.load("ViT-B/32")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -595,7 +590,7 @@ class VQLPIPS_woRef_styleloss(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -620,17 +615,12 @@ class VQLPIPS_woRef_styleloss(nn.Module):
 
     def clip_loss(self, fake_images, real_images):
         
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
         return clip_loss
     
@@ -723,7 +713,7 @@ class VQLPIPS_woRef_styleloss(nn.Module):
 
 
 class VQLPIPS_woRef_cliploss_styleloss(nn.Module):
-    """ woref feat级 + cliploss + styleloss """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight= 1.0, #10.0,
@@ -761,7 +751,7 @@ class VQLPIPS_woRef_cliploss_styleloss(nn.Module):
         self.clip_model, _ = clip.load("ViT-B/32")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -775,7 +765,7 @@ class VQLPIPS_woRef_cliploss_styleloss(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -800,17 +790,12 @@ class VQLPIPS_woRef_cliploss_styleloss(nn.Module):
 
     def clip_loss(self, fake_images, real_images):
         
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -905,7 +890,7 @@ class VQLPIPS_woRef_cliploss_styleloss(nn.Module):
 
 
 class VQLPIPS_woRef_attr_imgloss(nn.Module):
-    """ woref img级 """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -917,7 +902,6 @@ class VQLPIPS_woRef_attr_imgloss(nn.Module):
         super().__init__()
         assert disc_loss in ["hinge", "vanilla"]
         self.codebook1_weight = codebook1_weight # 10.0
-        # self.codebook2_weight = codebook2_weight # 1.0 实际没有使用到
         self.reverse_weight = reverse_weight
         self.style_weight = style_weight
         self.attr_weight = attr_weight
@@ -944,7 +928,7 @@ class VQLPIPS_woRef_attr_imgloss(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -958,7 +942,7 @@ class VQLPIPS_woRef_attr_imgloss(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1077,7 +1061,7 @@ class VQLPIPS_woRef_attr_imgloss(nn.Module):
 
 
 class VQLPIPS_img(nn.Module):
-    """ img级别鉴别器损失 """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -1110,7 +1094,7 @@ class VQLPIPS_img(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1124,7 +1108,7 @@ class VQLPIPS_img(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1173,7 +1157,7 @@ class VQLPIPS_img(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(y.contiguous())
             else:
@@ -1210,7 +1194,7 @@ class VQLPIPS_img(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(x2.contiguous().detach())
                 logits_fake = self.discriminator(y.contiguous().detach())
             else:
@@ -1231,7 +1215,7 @@ class VQLPIPS_img(nn.Module):
 
 
 class VQLPIPS_img_grayDis(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -1264,7 +1248,7 @@ class VQLPIPS_img_grayDis(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1278,7 +1262,7 @@ class VQLPIPS_img_grayDis(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1327,7 +1311,7 @@ class VQLPIPS_img_grayDis(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(rgb_to_grayscale(y).repeat(1, 3, 1, 1).contiguous())
             else:
@@ -1364,7 +1348,7 @@ class VQLPIPS_img_grayDis(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(rgb_to_grayscale(x2).repeat(1, 3, 1, 1).contiguous().detach())
                 logits_fake = self.discriminator(rgb_to_grayscale(y).repeat(1, 3, 1, 1).contiguous().detach())
             else:
@@ -1385,7 +1369,7 @@ class VQLPIPS_img_grayDis(nn.Module):
 
 
 class VQLPIPS_img_clip(nn.Module):
-    """ img级别鉴别器损失 """
+    pass
     """ + clip """
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
@@ -1428,7 +1412,7 @@ class VQLPIPS_img_clip(nn.Module):
 
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1442,7 +1426,7 @@ class VQLPIPS_img_clip(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1466,17 +1450,12 @@ class VQLPIPS_img_clip(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -1510,7 +1489,7 @@ class VQLPIPS_img_clip(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(y.contiguous())
             else:
@@ -1549,7 +1528,7 @@ class VQLPIPS_img_clip(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(x2.contiguous().detach())
                 logits_fake = self.discriminator(y.contiguous().detach())
             else:
@@ -1571,7 +1550,7 @@ class VQLPIPS_img_clip(nn.Module):
 
 
 class VQLPIPS_img_grayDis_clip(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -1611,7 +1590,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         # self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1625,7 +1604,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1649,17 +1628,12 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -1693,7 +1667,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             else:
@@ -1732,7 +1706,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             else:
@@ -1754,7 +1728,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
 
 
 class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -1794,7 +1768,7 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
         self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1808,7 +1782,7 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -1832,17 +1806,12 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -1876,7 +1845,7 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             else:
@@ -1916,7 +1885,7 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             else:
@@ -1937,7 +1906,7 @@ class VQLPIPS_img_grayDis_clip_nostyle(nn.Module):
 
 
 class VQLPIPS_img_grayDis_noreverse(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -1977,7 +1946,7 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
         self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -1991,7 +1960,7 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -2015,17 +1984,12 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -2059,7 +2023,7 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             else:
@@ -2098,7 +2062,7 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             else:
@@ -2118,9 +2082,8 @@ class VQLPIPS_img_grayDis_noreverse(nn.Module):
             return d_loss, log
 
 
-################################# 暂时无效果 #################################
 class VQLPIPS_EsDis(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -2157,7 +2120,7 @@ class VQLPIPS_EsDis(nn.Module):
         # self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -2171,7 +2134,7 @@ class VQLPIPS_EsDis(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -2195,17 +2158,12 @@ class VQLPIPS_EsDis(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -2239,7 +2197,7 @@ class VQLPIPS_EsDis(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(y.contiguous())
             else:
@@ -2280,7 +2238,7 @@ class VQLPIPS_EsDis(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(x2.contiguous().detach())
                 logits_fake = self.discriminator(y.contiguous().detach())
             else:
@@ -2299,9 +2257,8 @@ class VQLPIPS_EsDis(nn.Module):
                    }
             return d_loss, log
 
-################################# 暂时无效果 #################################
 class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -2344,7 +2301,7 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
         self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -2358,7 +2315,7 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -2382,17 +2339,12 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -2434,7 +2386,6 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
             logits_fake = self.discriminator(rgb_to_grayscale(y))
             g_loss = self.criterionGAN(logits_fake, True)
 
-            # if cond is None: # none # 运行这一部分
             #     assert not self.disc_conditional
             #     logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             # else:
@@ -2483,7 +2434,6 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
             loss_D_B_real = self.criterionGAN(logits_real, True)
 
 
-            # if cond is None: # none # 运行这一部分
             #     logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
             #     logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             # else:
@@ -2506,7 +2456,7 @@ class VQLPIPS_gray_lsgan_style_clip_reverse(nn.Module):
             return d_loss, log
 
 class VQLPIPS_gray_lsgan_reverse(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -2549,7 +2499,7 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
         # self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -2563,7 +2513,7 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -2587,17 +2537,12 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -2639,7 +2584,6 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
             logits_fake = self.discriminator(rgb_to_grayscale(y))
             g_loss = self.criterionGAN(logits_fake, True)
 
-            # if cond is None: # none # 运行这一部分
             #     assert not self.disc_conditional
             #     logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             # else:
@@ -2689,7 +2633,6 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
             loss_D_B_real = self.criterionGAN(logits_real, True)
 
 
-            # if cond is None: # none # 运行这一部分
             #     logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
             #     logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             # else:
@@ -2713,7 +2656,7 @@ class VQLPIPS_gray_lsgan_reverse(nn.Module):
 
 
 class VQLPIPS_img_grayDis_clip(nn.Module):
-    """ img级别鉴别器损失(灰度图) """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,
                  reverse_weight=1.0,
@@ -2753,7 +2696,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         # self.clip_model, _ = clip.load("ViT-B/32", device="cpu")
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -2767,7 +2710,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -2791,17 +2734,12 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
                F.mse_loss(input_std, target_std)
     
     def clip_loss(self, fake_images, real_images):
-        # 插值至[224, 224]
         fake_images = F.interpolate(fake_images, size=[224, 224], mode="bicubic")
         real_images = F.interpolate(real_images, size=[224, 224], mode="bicubic")
-        # 对生成图像进行编码
         fake_image_embeddings = self.clip_model.encode_image(fake_images).float()
         with torch.no_grad():
-            # 对真实图像进行编码
             real_image_embeddings = self.clip_model.encode_image(real_images).float()
-        # 计算生成图像和真实图像clip嵌入之间的余弦相似度
         sim_scores = F.cosine_similarity(fake_image_embeddings, real_image_embeddings, dim=-1)
-        # 将相似度转换为损失函数
         clip_loss = 1 - sim_scores.mean()
 
         return clip_loss
@@ -2835,7 +2773,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
         # now the GAN part
         if optimizer_idx == 0:
             # generator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous())
             else:
@@ -2874,7 +2812,7 @@ class VQLPIPS_img_grayDis_clip(nn.Module):
 
         if optimizer_idx == 1:
             # second pass for discriminator update
-            if cond is None: # none # 运行这一部分
+            if cond is None:
                 logits_real = self.discriminator(rgb_to_grayscale(x2).contiguous().detach())
                 logits_fake = self.discriminator(rgb_to_grayscale(y).contiguous().detach())
             else:

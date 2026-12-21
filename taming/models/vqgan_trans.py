@@ -243,8 +243,8 @@ class VQModel_Ref(pl.LightningModule):
 
 class VQModel_transformer(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 需要添加一些约束损失，约束风格和结构 """
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -478,9 +478,9 @@ class VQModel_transformer(pl.LightningModule):
 ### [15246MiB]
 class VQModel_trans_new(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ 待选 能完整生成 transformer使用3层 """
-    """ 改写 同VQModel_transformer """
-    """ 更换了变量名和代码语序 精简代码 15246MiB """
+    pass
+    pass
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -514,7 +514,6 @@ class VQModel_trans_new(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################
@@ -719,7 +718,7 @@ class VQModel_trans_new(pl.LightningModule):
 ### /data/jyf/C2C/QuantArt/configs/trans/c2c_trans_img.yaml
 class VQModel_trans_img(pl.LightningModule):
     """ 5.0 photo -> Ec -> photo codebook -> transformer -> cartoon codebook -> Ds -> cartoon  """
-    """ img 损失 """
+    pass
     def __init__(self,
                  ddconfig,
                  lossconfig,
@@ -753,7 +752,6 @@ class VQModel_trans_img(pl.LightningModule):
         self.quantize_p = VectorQuantizer(n_embed, embed_dim, beta=0.25,
                                         remap=remap, sane_index_shape=sane_index_shape)
         ################################################################
-        ### TODO 可学习的层 ###
         ### learnable ###
         self.adapter = TransformerModel(embed_dim, n_head=8, n_layers=3, codebook_size=n_embed, latent_size=256)
         ################################################################

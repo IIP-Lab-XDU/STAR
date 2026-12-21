@@ -1,4 +1,4 @@
-""" vqgan_attr 损失 """
+pass
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -65,7 +65,7 @@ class VQLPIPS_Ref(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -79,7 +79,7 @@ class VQLPIPS_Ref(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -178,7 +178,7 @@ class VQLPIPS_Ref(nn.Module):
             return d_loss, log
 
 class VQLPIPS_woRef(nn.Module):
-    """ woref feat级 """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight=10.0,
@@ -210,7 +210,7 @@ class VQLPIPS_woRef(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -224,7 +224,7 @@ class VQLPIPS_woRef(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -366,7 +366,7 @@ class VQLPIPS_attr(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -380,7 +380,7 @@ class VQLPIPS_attr(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -434,7 +434,7 @@ class VQLPIPS_attr(nn.Module):
             if cond is None: # none
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(reconstructions.contiguous())
-            else: # 跳过
+            else:
                 assert self.disc_conditional
                 logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))
             g_loss = -torch.mean(logits_fake)
@@ -492,7 +492,7 @@ class VQLPIPS_attr(nn.Module):
 
 
 class VQLPIPS_woRef_noCodebook(nn.Module):
-    """ woref feat级 """
+    pass
     def __init__(self, disc_start, codebook1_weight=1.0, codebook2_weight=1.0, G_step=1, 
                  disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0, reverse_weight=1.0,
                  style_weight=10.0,
@@ -524,7 +524,7 @@ class VQLPIPS_woRef_noCodebook(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -538,7 +538,7 @@ class VQLPIPS_woRef_noCodebook(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -681,7 +681,7 @@ class VQLPIPS_attr_noCodebook(nn.Module):
         self.disc_conditional = disc_conditional
 
     def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):
-        """ 计算自适应的权重，通过计算生成器和鉴别器梯度的比率来实现 """
+        pass
         if last_layer is not None:
             nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]
             g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]
@@ -695,7 +695,7 @@ class VQLPIPS_attr_noCodebook(nn.Module):
         return d_weight
     
     def calc_mean_std(self, feat, eps=1e-5):
-        """ 计算特征图的均值和标准差 style loss是需用到 """
+        pass
         # eps is a small value added to the variance to avoid divide-by-zero.
         size = feat.size()
         assert (len(size) == 4)
@@ -749,7 +749,7 @@ class VQLPIPS_attr_noCodebook(nn.Module):
             if cond is None: # none
                 assert not self.disc_conditional
                 logits_fake = self.discriminator(reconstructions.contiguous())
-            else: # 跳过
+            else:
                 assert self.disc_conditional
                 logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))
             g_loss = -torch.mean(logits_fake)

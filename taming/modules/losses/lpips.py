@@ -108,7 +108,6 @@ class KL_loss(nn.Module):
         kl=torch.tensor([0.0]).to(outs1[0].device)
 
         for kk in range(len(self.chns)):
-            # 转为概率分布（按通道 softmax）
             p = F.softmax(outs0[kk], dim=1)  # [B, C, H, W]
             q = F.softmax(outs1[kk], dim=1)
             kl += self.kl_divergence(p, q, reduction='mean')

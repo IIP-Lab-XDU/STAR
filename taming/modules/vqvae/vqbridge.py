@@ -168,14 +168,10 @@ class VectorQuantizer2Pe(nn.Module):
         # x:(b, c, h, w)
         B, C, H, W = x.shape
         mask = torch.zeros(B, H, W, dtype=torch.bool).to(device=x.device)
-        # mask = torch.zeros_like(x, dtype=torch.bool) # 属于x的有效部分标记为0
-        # 创建 NestedTensor
         nested_tensor = NestedTensor(x, mask)
-        # 计算位置编码
 
         pos_encoding = self.position_embedding(nested_tensor)
         # print(pos_encoding.shape)  # [1,256,16,16]
-        # 将位置编码加到输入特征上
         # print(x.shape)
         # exit()
         x_pe = x + pos_encoding
@@ -183,8 +179,6 @@ class VectorQuantizer2Pe(nn.Module):
         return x_pe
 
     def remap_to_used(self, inds):
-        # 将输入的索引映射到已经使用的索引上
-        # 首先检查输入的索引是否在已经使用的索引中，如果不在的话，它会根据unknown_index参数的设置，将这些未知的索引映射到一个随机的索引或者一个额外的索引上。
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)
@@ -199,8 +193,6 @@ class VectorQuantizer2Pe(nn.Module):
         return new.reshape(ishape)
 
     def unmap_to_all(self, inds):
-        # 将输入的索引反向映射回所有的索引
-        # 如果输入的索引大于已经使用的索引的数量，那么这些索引将被设置为0
         ishape = inds.shape
         assert len(ishape)>1
         inds = inds.reshape(ishape[0],-1)

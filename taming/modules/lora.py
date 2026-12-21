@@ -39,8 +39,8 @@ def add_lora_to_conv_layer(conv_layer, rank=4, alpha=1, prefix=''):
     
     conv_layer.forward = new_forward
     setattr(conv_layer, 'lora', lora)
-    setattr(conv_layer, 'active_lora', True)  # 默认激活LoRA
-    setattr(conv_layer, 'lora_prefix', prefix)  # 保存风格前缀
+    setattr(conv_layer, 'active_lora', True)
+    setattr(conv_layer, 'lora_prefix', prefix)
     return conv_layer
 
 def add_lora_to_model(model, target_modules=['conv1', 'conv2'], rank=4, alpha=1, prefix=''):

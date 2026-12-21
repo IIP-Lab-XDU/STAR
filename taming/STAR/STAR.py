@@ -141,13 +141,12 @@ class VQModel_JEPA(pl.LightningModule):
                  use_quantize=True,
                  freeze_decoder=False,
                  ckpt_quantize=None,
-                 # ===== JEPA 相关超参 =====
                  jepa_on=True,
                  jepa_pred_w=0, ## 1.0
                  jepa_div_w=0.5,
                  jepa_gauss_w=0.05,
-                 jepa_tau=0.996,          # EMA 衰减
-                 jepa_K=4,                 # 目标块数
+                 jepa_tau=0.996,
+                 jepa_K=4,
                  jepa_size_min=3,
                  jepa_size_max=6,
                  ):
@@ -168,7 +167,6 @@ class VQModel_JEPA(pl.LightningModule):
         self.quant_conv = nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
         self.post_quant_conv = nn.Conv2d(embed_dim, ddconfig["z_channels"], 1)
 
-        # ===== JEPA 部分 =====
         self.jepa_on = jepa_on
         self.jepa_pred_w = jepa_pred_w
         self.jepa_div_w = jepa_div_w
@@ -178,20 +176,15 @@ class VQModel_JEPA(pl.LightningModule):
         self.jepa_size_min = jepa_size_min
         self.jepa_size_max = jepa_size_max
 
-        # 目标编码器 = 编码器 + quant_conv 的 EMA 副本（输出空间一致）
         if self.jepa_on:
-            # 拷贝结构
             self.target_encoder = Encoder(**ddconfig)
             self.target_quant_conv = nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
-            # 参数对齐
             self._copy_params(self.encoder, self.target_encoder, copy_bn=True)
             self._copy_params(self.quant_conv, self.target_quant_conv, copy_bn=False)
-            # 不参与优化
             for p in list(self.target_encoder.parameters()) + list(self.target_quant_conv.parameters()):
                 p.requires_grad = False
 
-            # 简洁预测器：上下文聚合成 [B,D]，拼位置 → 预测 [B,D]
-            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))     # 聚合上下文
+            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))
             self.pred_head = Predictor(dim=embed_dim, pos_dim=32, hidden=max(256, embed_dim))
 
         if ckpt_path is not None:
@@ -216,7 +209,6 @@ class VQModel_JEPA(pl.LightningModule):
             for p_t, p in zip(self.target_quant_conv.parameters(), self.quant_conv.parameters()):
                 p_t.data = self.jepa_tau * p_t.data + (1. - self.jepa_tau) * p.data
 
-    # ---------- 原有 ----------
     def init_from_ckpt(self, path, ignore_keys=list()):
         sd = torch.load(path, map_location="cpu")["state_dict"]
         keys = list(sd.keys())
@@ -259,29 +251,21 @@ class VQModel_JEPA(pl.LightningModule):
         x = x.permute(0, 3, 1, 2).to(memory_format=torch.contiguous_format)
         return x.float()
 
-    # ---------- JEPA: 构建上下文/目标，计算损失 ----------
     def _jepa_losses(self, x):
-        """
-        x: [B,3,H0,W0]
-        返回：L_pred, L_div, L_gauss
-        """
+        pass
         if not self.jepa_on:
             return torch.tensor(0., device=self.device), torch.tensor(0., device=self.device), torch.tensor(0., device=self.device)
 
-        # online 连续特征（量化前）
         h = self.encoder(x)                     # [B, Cenc, H, W]
         h = self.quant_conv(h)                  # [B, D, H, W]
         B, D, H, W = h.shape
 
-        # 目标编码器（EMA）特征（停止梯度）
         with torch.no_grad():
             h_t = self.target_encoder(x)
             h_t = self.target_quant_conv(h_t)   # [B, D, H, W]
 
-        # 采样目标块
         blocks = [sample_rect_blocks(H, W, K=self.jepa_K, size_min=self.jepa_size_min, size_max=self.jepa_size_max)
                   for _ in range(B)]
-        # 构造 mask，并聚合上下文
         L_pred_list = []
         for b in range(B):
             ctx_mask = torch.ones(H, W, dtype=torch.bool, device=h.device)
@@ -292,39 +276,30 @@ class VQModel_JEPA(pl.LightningModule):
                 tgt_masks.append((m, r0, r1, c0, c1))
                 ctx_mask &= ~m
 
-            # 上下文聚合为 [1,D]
             hb = h[b]                              # [D,H,W]
             ctx_feat = hb[:, ctx_mask].mean(dim=-1, keepdim=True)  # [D,1]
             s_ctx = ctx_feat.flatten(1).t()        # [1,D]
-            # 对每个目标块做预测
             for (m, r0, r1, c0, c1) in tgt_masks:
-                # 目标真值（EMA）
                 with torch.no_grad():
                     tgt = h_t[b, :, r0:r1, c0:c1].mean(dim=[1,2], keepdim=False)  # [D]
-                # 目标位置（归一化中心坐标）
                 rc = torch.tensor([ (r0+r1)/(2*H), (c0+c1)/(2*W) ], device=h.device).unsqueeze(0)  # [1,2]
-                # 预测
                 pred = self.pred_head(s_ctx, rc)   # [1,D]
-                # 余弦损失
                 L_pred_list.append(cosine_loss(pred, tgt.unsqueeze(0)))
 
         L_pred = torch.stack(L_pred_list).mean() if len(L_pred_list)>0 else torch.tensor(0., device=self.device)
 
-        # diversity & gaussian：把 batch*HW token 拉直为 [N,D]
         z = rearrange(h.detach(), 'b d h w -> (b h w) d')
         L_div   = vicreg_loss(z, var_w=1.0, cov_w=1.0, gamma=1.0)
         L_gauss = gaussian_regularizer(z)
 
         return L_pred, L_div, L_gauss
 
-    # ---------- 训练 / 验证 ----------
     def training_step(self, batch, batch_idx, optimizer_idx):
         self.decoder.conv_out.weight.requires_grad = True
 
         x = self.get_input(batch, self.image_key)
         xrec, qloss = self(x)
 
-        # JEPA 分支（只挂在 AE 优化器上）
         L_pred = L_div = L_gauss = torch.tensor(0., device=self.device)
         if optimizer_idx == 0 and self.jepa_on:
             L_pred, L_div, L_gauss = self._jepa_losses(x)
@@ -340,7 +315,6 @@ class VQModel_JEPA(pl.LightningModule):
             self.log("train/jepa_div",  L_div,  prog_bar=False, logger=True, on_step=True, on_epoch=True)
             self.log("train/jepa_gauss",L_gauss,prog_bar=False, logger=True, on_step=True, on_epoch=True)
 
-            # EMA 更新
             self._ema_update()
             return total
 
@@ -364,7 +338,6 @@ class VQModel_JEPA(pl.LightningModule):
         self.log("val/aeloss", aeloss, prog_bar=True, logger=True, on_step=True, on_epoch=True, sync_dist=True)
         self.log_dict(log_dict_disc)
 
-        # 可选：验证时观测 JEPA 损失
         if self.jepa_on:
             with torch.no_grad():
                 Lp, Ld, Lg = self._jepa_losses(x)
@@ -385,7 +358,6 @@ class VQModel_JEPA(pl.LightningModule):
         if self.use_quantize:
             parameter_list = parameter_list + list(self.quantize.parameters())
 
-        # ===== JEPA 可训练参数（目标编码器不进优化器） =====
         if self.jepa_on:
             parameter_list = parameter_list + list(self.pred_head.parameters()) + list(self.ctx_pool.parameters())
 
@@ -486,7 +458,6 @@ class STAR(pl.LightningModule):
         self.jepa_size_min = jepa_size_min
         self.jepa_size_max = jepa_size_max
 
-        # 2. 目标编码器 (EMA)
         if self.jepa_on:
             self.target_encoder = Encoder(**ddconfig)
             self.target_quant_conv = nn.Conv2d(ddconfig["z_channels"], embed_dim, 1)
@@ -497,7 +468,7 @@ class STAR(pl.LightningModule):
             for p in list(self.target_encoder.parameters()) + list(self.target_quant_conv.parameters()):
                 p.requires_grad = False
 
-            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))     # 聚合上下文
+            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))
             self.pred_head = Predictor(dim=embed_dim, pos_dim=32, hidden=max(256, embed_dim))
 
         if ckpt_path is not None:
@@ -731,7 +702,6 @@ class STAR(pl.LightningModule):
     def get_last_layer(self):
         return self.decoder.conv_out.weight
 
-    # ---------- Style / LoRA Utils (保持 CLoSeR 功能) ----------
     def set_style(self, style_id):
         from taming.modules.lora import set_model_lora_active
         self.style_id = style_id
@@ -830,8 +800,8 @@ class STAR_wo_PE(pl.LightningModule):
                  jepa_pred_w=0.1,   ### 1.0
                  jepa_div_w=0.01,    ### 0.5
                  jepa_gauss_w=0.01,  ### 0.05
-                 jepa_tau=0.996,         # EMA 衰减
-                 jepa_K=4,               # 目标块数
+                 jepa_tau=0.996,
+                 jepa_K=4,
                  jepa_size_min=3,
                  jepa_size_max=6,
                  ):
@@ -880,7 +850,7 @@ class STAR_wo_PE(pl.LightningModule):
             for p in list(self.target_encoder.parameters()) + list(self.target_quant_conv.parameters()):
                 p.requires_grad = False
 
-            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))     # 聚合上下文
+            self.ctx_pool = nn.AdaptiveAvgPool2d((1, 1))
             self.pred_head = Predictor(dim=embed_dim, pos_dim=32, hidden=max(256, embed_dim))
 
         if ckpt_path is not None:
@@ -1053,14 +1023,12 @@ class STAR_wo_PE(pl.LightningModule):
         lora_params = []
         other_params = []
 
-        # 1. 收集 Encoder 参数 (区分 LoRA)
         for name, param in self.encoder.named_parameters():
             if 'lora' in name:
                 lora_params.append(param)
             else:
                 other_params.append(param)
 
-        # 2. 收集 Decoder 参数 (区分 LoRA)
         if not self.freeze_decoder:
             for name, param in self.decoder.named_parameters():
                 if 'lora' in name:
@@ -1069,18 +1037,14 @@ class STAR_wo_PE(pl.LightningModule):
                     other_params.append(param)
             other_params.extend(list(self.post_quant_conv.parameters()))
         
-        # 3. 基础组件
         other_params.extend(list(self.quant_conv.parameters()))
         if self.use_quantize:
             other_params.extend(list(self.quantize.parameters()))
 
-        # 4. ===== JEPA 新增参数 ===== (归入 other_params)
         if self.jepa_on:
             other_params.extend(list(self.pred_head.parameters()))
             other_params.extend(list(self.ctx_pool.parameters()))
-            # 注意：target_encoder 不需要优化
 
-        # 5. 构建参数组 (LoRA 10倍 LR)
         param_groups = [
             {'params': other_params, 'lr': lr},
             {'params': lora_params, 'lr': lr * 10} 
@@ -1110,7 +1074,6 @@ class STAR_wo_PE(pl.LightningModule):
                     print(f"Deleting key {k} from state_dict.")
                     del sd[k]
         
-        # 兼容性处理
         key = "quantize.embedding.weight"
         if key in sd:
             ckpt_w = sd[key]
@@ -1129,7 +1092,6 @@ class STAR_wo_PE(pl.LightningModule):
     def get_last_layer(self):
         return self.decoder.conv_out.weight
 
-    # ---------- Style / LoRA Utils (保持 CLoSeR 功能) ----------
     def set_style(self, style_id):
         from taming.modules.lora import set_model_lora_active
         self.style_id = style_id
