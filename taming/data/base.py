@@ -12,7 +12,6 @@ import re
 import pandas as pd
 import cv2
 import torch
-from taming.modules.DepthAnythingV2_main.depth_anything_v2.dpt import DepthAnythingV2
 
 # def apply_random_distortion(img):
 #     if random.random() < 0.5:
